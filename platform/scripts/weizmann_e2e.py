@@ -564,6 +564,30 @@ def main():
         r.status_code == 200 and len(r.json()["schedule"]["days"]) == 14,
         r.status_code,
     )
+    r = run.c.post(
+        "/precision/calibration-protocols/design", headers=c, json={"preset": "recommended"}
+    )
+    rec = r.json() if r.status_code == 200 else {}
+    run.check(
+        9,
+        "recommended protocol: 6 independently timestamped structured meals",
+        rec.get("preset") == "recommended"
+        and rec["schedule"]["structured_meals"] == 6
+        and all("timestamp_capture" in s for d in rec["schedule"]["days"] for s in d["structured"]),
+        r.status_code,
+    )
+    r = run.c.get(f"/precision/patients/{pid}/calibration-progress", headers=p)
+    cp = r.json() if r.status_code == 200 else {}
+    run.check(
+        9,
+        "calibration progress: completeness, repeated meals, quality, remaining requirements",
+        cp.get("version") == "calibration-progress-v1"
+        and cp.get("status")
+        in {"insufficient", "observed_responses_only", "informative_for_experimental_estimates"}
+        and "remaining_requirements" in cp
+        and "not_established" in cp,
+        {k: cp.get(k) for k in ["status", "current"]},
+    )
 
     # 11 planning
     for name, slots in [
@@ -622,6 +646,17 @@ def main():
         r.text[:300],
     )
     plan = r.json()
+    meals_b = [m for d in plan.get("content", {}).get("days", []) for m in d["meals"]]
+    run.check(
+        11,
+        "mode B plan meals labelled with evidence class (reliable observed only)",
+        bool(meals_b)
+        and all(
+            m.get("evidence_class") in {"observed_reliable", "no_individual_evidence"}
+            for m in meals_b
+        ),
+        plan.get("content", {}).get("response_evidence_by_recipe"),
+    )
     r = run.c.post(
         f"/precision/patients/{pid}/plans/weekly",
         headers=c,

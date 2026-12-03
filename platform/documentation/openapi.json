@@ -14140,6 +14140,95 @@
         }
       }
     },
+    "/api/v1/precision/patients/{patient_id}/calibration-progress": {
+      "get": {
+        "tags": [
+          "precision nutrition"
+        ],
+        "summary": "Calibration Progress",
+        "description": "Information content of the calibration so far (descriptive; quality-v1).\n\nData completeness, repeated-meal observations with evidence classes, measurement quality and\nthe evidence-based requirements still missing. Nothing is predicted or imputed.",
+        "operationId": "calibration_progress_api_v1_precision_patients__patient_id__calibration_progress_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patient_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Patient Id"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 14,
+              "minimum": 7,
+              "default": 14,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOutput"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOutput"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOutput"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOutput"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
     "/api/v1/precision/patients/{patient_id}/responses": {
       "get": {
         "tags": [
@@ -18758,6 +18847,15 @@
       },
       "ProtocolDesignInput": {
         "properties": {
+          "preset": {
+            "type": "string",
+            "enum": [
+              "default",
+              "recommended"
+            ],
+            "title": "Preset",
+            "default": "default"
+          },
           "days": {
             "type": "integer",
             "maximum": 28.0,
@@ -18811,10 +18909,30 @@
             "title": "Habitual Meals Per Day",
             "default": 3
           },
+          "habitual_logging_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 28.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Habitual Logging Days"
+          },
           "spacing_instruction": {
             "type": "boolean",
             "title": "Spacing Instruction",
             "default": true
+          },
+          "supervised_reference_repeats": {
+            "type": "integer",
+            "maximum": 4.0,
+            "minimum": 0.0,
+            "title": "Supervised Reference Repeats",
+            "default": 1
           },
           "max_structured_meals_per_day": {
             "type": "integer",
@@ -19534,6 +19652,11 @@
             ],
             "title": "Mode",
             "default": "A"
+          },
+          "include_variable_observed_responses": {
+            "type": "boolean",
+            "title": "Include Variable Observed Responses",
+            "default": false
           },
           "days": {
             "type": "integer",
