@@ -108,6 +108,7 @@ examples in `documentation/openapi.json`). Regenerate the OpenAPI document and E
 | `POST /patients/{id}/metabolic-psychiatry` | Exploratory, BH-corrected, no decisions |
 | `GET /research/{report}` | Read-only aggregate reports |
 | `GET /patients/{id}/response-quality` | quality-v1 per meal: timestamp confidence, contamination flags, usability, reproducibility. Descriptive; normal patient access and consent rules; `exclude_low_timestamp_confidence` defaults to false |
+| `GET /patients/{id}/prospective-evaluation?split_at=` | Pre-specified Primary-2 evaluation of one participant (history before, test after the split). Research consent plus clinical/research role; research-only |
 | `POST /calibration-protocols/design` | Clinician only. calibration-protocol-v1 schedule, expected information (assumed scorable fractions) and alternatives; 422 when infeasible |
 | `POST /patients/{id}/calibrations` with `method: individual-only-v1` | Learns only from the patient's own measured responses; no population prior. Abstains below 3 usable responses; estimates carry 90% intervals or abstain |
 
@@ -124,6 +125,7 @@ uv run python scripts/metabolic_transfer.py             # ~75 s -> research/meta
 uv run python scripts/build_commercial_prior.py         # Duke+BUT prior + .sha256 + manifest; never installs
 uv run python scripts/standardized_meal_evaluate.py     # <1 s -> reports/standardized-meals.json (Hall 2018, CC BY 4.0)
 uv run python scripts/calibration_window_evaluate.py    # ~25 s -> reports/calibration-window.json
+uv run python scripts/prospective_sap_dry_run.py        # ~150 s -> reports/prospective-sap-dry-run.json
 # Optional, explicit only: --install [--force] copies it to <MODEL_ARTIFACT_ROOT>/precision/population-state.json
 ```
 

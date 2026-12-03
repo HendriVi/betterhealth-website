@@ -519,3 +519,45 @@ Duke has only 4 people with three or more scorable meals after day 7 (25 test me
 - With free-living logging alone, about 5 days are needed before the individual Bayesian learner helps, and the gain grows to 7 days. With 3 days it does not help.
 - On BUT, a constant population mean is about as good as the own mean, so at 3 days neither individual nor population information is useful.
 - These results support keeping the habitual-logging component and a calibration of at least one week. They do not establish that 14 days are better than 7: that comparison cannot be made in public data and is an objective of the pilot.
+
+## 12. Pre-specified prospective analysis: dry run (second session)
+
+Code: `ml/individual/prospective_analysis.py` (`prospective-sap-v0.1`). Endpoint: `GET /precision/patients/{id}/prospective-evaluation?split_at=…` (research consent plus clinical/research role). Dry run: `scripts/prospective_sap_dry_run.py` → `reports/prospective-sap-dry-run.json`, about 150 s. The code implements protocol §6 Primary 2 exactly: sequential prediction of test meals, a per-participant mean difference against the own mean, an exact one-sided sign test, a participant-bootstrap CI, coverage and abstention.
+
+**Exact power** (reproduces the protocol table):
+
+| Participants | Critical value | p = 0.78 | p = 0.70 | p = 0.65 |
+|---|---|---|---|---|
+| 30 | 20 | 0.95 | 0.73 | 0.51 |
+| 45 | 29 | 0.99 | 0.84 | 0.60 |
+
+**Retrospective replay on BUT** (CC BY 4.0). History is days 0–6 and test meals are from day 7 on; the exact analysis code was used.
+
+| Measure | Value |
+|---|---|
+| Evaluable participants | 54 of 56 |
+| Benefited | 42 (0.78; Wilson 95% [0.65, 0.87]) |
+| Sign test | p = 2.6 × 10⁻⁵ |
+| Mean difference | −10.1 [−14.6, −5.5] |
+| Coverage | 0.88 |
+| Abstention | 8% |
+| Paired test meals per person | median 6 (IQR 5–8) |
+
+Both decision-rule-1 statistical criteria are met in this replay. It is retrospective and not a prospective result.
+
+**Synthetic operating characteristics** (synthetic participants only; level ~ N(70, 30), residual SD 55, 12–25 history meals):
+
+| Scenario | Carbohydrate slope (per 50 g) | Test meals | n | Rejection rate | Median share benefiting |
+|---|---|---|---|---|---|
+| Null | 0 | 6 | 30 / 45 | 0.00 / 0.00 | 0.33 |
+| Effect | 30 | 6 | 30 / 45 | 0.02 / 0.01 | 0.47 / 0.44 |
+| Effect | 30 | 12 | 30 | 0.01 | 0.43 |
+| Effect | 60 | 6 / 12 | 30 | 0.29 / 0.41 | 0.60 / 0.63 |
+| Effect | 90 | 6 / 12 | 30 | 0.80 / 0.99 | 0.73 / 0.80 |
+
+**Interpretation:**
+
+- The analysis is conservative under the null: the Bayesian learner is slightly worse than the mean when responses do not depend on the meal, so false rejections did not occur.
+- Power depends almost entirely on how strongly responses depend on logged meal content in the trial population. The protocol's power claim (p ≈ 0.78) is supported by BUT but would fail for weaker individual effects.
+- Doubling the number of test meals helps when the effect is moderate to large.
+- Recommendation to reviewers: specify **at least 12 scorable test meals** in weeks 11–12, including carbohydrate-varying structured meals, and treat the BUT-based power figure as optimistic.

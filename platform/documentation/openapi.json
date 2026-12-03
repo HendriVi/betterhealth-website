@@ -15446,6 +15446,93 @@
         }
       }
     },
+    "/api/v1/precision/patients/{patient_id}/prospective-evaluation": {
+      "get": {
+        "tags": [
+          "precision nutrition"
+        ],
+        "summary": "Prospective Evaluation",
+        "description": "Pre-specified per-participant prospective evaluation (protocol draft v0.1, Primary 2).\n\nHistory = this patient's usable measured responses before `split_at`; test = those after it,\npredicted sequentially. Research-only: requires research consent and a clinical/research role.",
+        "operationId": "prospective_evaluation_api_v1_precision_patients__patient_id__prospective_evaluation_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patient_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Patient Id"
+            }
+          },
+          {
+            "name": "split_at",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Split At"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOutput"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOutput"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOutput"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOutput"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
     "/api/v1/precision/calibration-protocols/design": {
       "post": {
         "tags": [

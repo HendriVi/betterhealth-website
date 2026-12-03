@@ -542,6 +542,21 @@ def main():
         exp["huge bread"]["status"] == "prediction_abstained",
         exp["huge bread"],
     )
+    meal_times = sorted(m["consumed_at"] for m in quality.get("meals", []))
+    split = {"split_at": meal_times[len(meal_times) // 2]} if meal_times else {}
+    url = f"/precision/patients/{pid}/prospective-evaluation"
+    r = run.c.get(url, headers=p, params=split)
+    run.check(9, "patient cannot run prospective evaluation", r.status_code == 403, r.status_code)
+    r = run.c.get(url, headers=c, params=split)
+    pe = r.json() if r.status_code == 200 else {}
+    run.check(
+        9,
+        "pre-specified prospective evaluation (research-only, sequential)",
+        pe.get("version") == "prospective-sap-v0.1"
+        and pe.get("classification") == "research_only_not_for_clinical_use"
+        and pe.get("status") in {"evaluated", "no_test_meals"},
+        {k: pe.get(k) for k in ["status", "n_history", "n_test", "n_answered"]},
+    )
     r = run.c.post("/precision/calibration-protocols/design", headers=c, json={"days": 14})
     run.check(
         9,

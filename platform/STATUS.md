@@ -3,7 +3,40 @@
 Branch `claude/dreamy-galileo-xmbam9`. Source was a ZIP archive whose original Git history is
 not recovered (see `BASELINE.md` for the archive checksum and the baseline test run).
 
-## Metabolic-intelligence phase (commercial data and individual learning) — latest
+## Second session (2026-12-03): resumed after an environment time limit — latest
+
+**Environment check:** the Docker daemon was restarted (reproduction doc §7). The volume
+`betterhealth-backend_backend-postgres-data` and its data are intact (Alembic `436d45658528`).
+The source matched `origin` and the prior's checksum matched; raw data were re-verified (Duke
+34/34, BUT 133/133).
+
+**Added**
+- **Hall 2018 "Glucotypes"** (CC BY 4.0, commercially usable): 30 adults, 3 standardized breakfasts
+  each eaten twice (`scripts/standardized_meal_evaluate.py`, results §10).
+  - Structured meals are 85% scorable (matches the protocol assumption).
+  - quality-v1 rates 32% of correctly timed meals as low timestamp confidence (a specificity
+    limitation).
+  - Within-person CV is 44% even for standardized meals; only the low-fat cereal meal is reliable
+    (ICC 0.84).
+  - One-replicate personal ranking did not beat the population ranking.
+  - The commercial prior has Spearman 0.00 on Hall.
+- **Calibration-window evaluation** (`scripts/calibration_window_evaluate.py`, §11). On BUT,
+  `individual-bayes-v1` beats the own mean after 5 days (−5.6) and 7 days (−8.3) of free-living
+  logging, but not after 3. The protocol now reports which inputs are measured and which assumed
+  (`assumptions.basis`).
+- **Pre-specified prospective analysis** (`ml/individual/prospective_analysis.py`,
+  `GET /precision/patients/{id}/prospective-evaluation`, `scripts/prospective_sap_dry_run.py`,
+  §12).
+  - The BUT replay meets the statistical criteria (78% benefit, p = 2.6e-5).
+  - Synthetic runs show the sign test is conservative under the null, but power is low for modest
+    individual effects. The protocol now carries a caveat and recommends ≥12 test meals.
+
+**Verification (second session)**
+- SQLite: 122 passed, 2 skipped. PostgreSQL 16: 123 passed, 1 skipped.
+- ruff, format and mypy are clean. OpenAPI: 158 paths, 22 under `/precision`.
+- HTTP E2E: 47/47 on the rebuilt image against the preserved database.
+
+## Metabolic-intelligence phase (commercial data and individual learning)
 
 **Implemented (backend only; additive API; no migration needed, head still `436d45658528`)**
 - `app/glucose/quality.py` (quality-v1): timestamp confidence (descriptive, never corrects times),

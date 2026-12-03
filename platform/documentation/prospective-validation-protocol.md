@@ -1,6 +1,6 @@
 # BetterHealth prospective validation protocol: individual metabolic learning (draft v0.1)
 
-**Status:** draft for scientific, clinical, ethics and regulatory review. Nothing here has been approved, registered or started, and the protocol must not be used with clients until it has been. It was written by the engineering and science team and needs review by qualified clinicians, a biostatistician and the responsible ethics committee.
+**Status:** draft v0.1 (power caveat added 2026-12-03) for scientific, clinical, ethics and regulatory review. Nothing here has been approved, registered or started, and the protocol must not be used with clients until it has been. It was written by the engineering and science team and needs review by qualified clinicians, a biostatistician and the responsible ethics committee.
 
 ## 1. Rationale
 
@@ -102,6 +102,13 @@ In the retrospective data, 77–82% of participants with ≥10 history meals ben
 
 With 45 evaluable participants, power is 0.99 at 0.78, 0.84 at 0.70 and 0.60 at 0.65. All three arms contribute, because every participant has calibration and week 11–12 CGM.
 
+**Caveat from the dry run** (`documentation/metabolic-intelligence-results.md` §12). A retrospective replay of this exact analysis on BUT gave 78% benefit (Wilson 0.65–0.87) with a median of 6 test meals. Synthetic simulations show that power collapses when individual responses depend only weakly on meal content: with a carbohydrate slope of 30 per 50 g and residual SD 55, rejection was 1–2%. Reviewers should therefore consider:
+
+- at least **12 scorable test meals** per participant in weeks 11–12, including carbohydrate-varying structured meals (with 12 test meals, simulated power rose from 0.80 to 0.99 for a strong effect);
+- treating the stated power as optimistic.
+
+The analysis code is fixed in `ml/individual/prospective_analysis.py` (`prospective-sap-v0.1`) and its tests.
+
 ### Secondary and exploratory analyses
 - **Model:** between-arm differences (B − A, C − A) for each outcome at week 12, using linear models adjusted for the baseline value and stratum. Report estimates with 95% CIs.
 - **No efficacy claims:** the pilot is not powered for efficacy.
@@ -155,4 +162,5 @@ These decide product use after the study:
 | Individual-only learner fit and own track record | `POST /api/v1/precision/patients/{id}/calibrations` with `method: individual-only-v1` |
 | Experimental estimates (clinician, research consent) | `POST /api/v1/precision/patients/{id}/prospective-meals` with `mode: experimental` |
 | Plans and approval | `/precision/patients/{id}/plans/weekly` (modes A, B), `/nutrition/plans/{id}/approve` |
+| Pre-specified per-participant Primary-2 evaluation | `GET /api/v1/precision/patients/{id}/prospective-evaluation?split_at=` (research consent plus clinical/research role); aggregate with `ml/individual/prospective_analysis.primary2` |
 | Outcomes, questionnaires, progress | Existing assessment, laboratory and `/precision/patients/{id}/progress` and `/report` endpoints |
