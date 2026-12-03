@@ -15,6 +15,7 @@ from app.brain_health.routes import router as brain_router
 from app.core.config import get_settings
 from app.core.middleware import SecurityMiddleware
 from app.database.session import engine
+from app.precision.routes import router as precision_router
 from app.product.browser_auth import router as browser_router
 from app.product.commerce import router as commerce_router
 from app.product.routes import router as product_router
@@ -44,6 +45,7 @@ app.include_router(brain_router, prefix="/api/v1")
 app.include_router(product_router, prefix="/api/v1")
 app.include_router(browser_router, prefix="/api/v1")
 app.include_router(commerce_router, prefix="/api/v1")
+app.include_router(precision_router, prefix="/api/v1")
 
 
 @app.exception_handler(HTTPException)

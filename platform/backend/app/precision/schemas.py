@@ -1,0 +1,114 @@
+from datetime import datetime
+from typing import Literal
+from uuid import UUID
+
+from app.schemas.inputs import ItemInput, Strict
+from pydantic import Field, field_validator
+
+
+def _aware(v):
+    if v is not None and v.tzinfo is None:
+        raise ValueError("UTC offset required")
+    return v
+
+
+class ProtocolInput(Strict):
+    key: str = Field(min_length=2, max_length=80, pattern=r"^[a-z0-9\-]+$")
+    name: str = Field(min_length=3, max_length=200)
+    items: list[ItemInput] = Field(min_length=1, max_length=10)
+    instructions: str = Field(min_length=20, max_length=4000)
+    eligibility: dict = Field(default_factory=dict)
+    recording_requirements: dict = Field(default_factory=dict)
+    target_repeats: int = Field(default=2, ge=1, le=6)
+    repeatability_criteria: dict = Field(default_factory=dict)
+
+
+class ChallengeInput(Strict):
+    protocol_id: UUID
+    scheduled_for: datetime
+    episode_id: UUID | None = None
+    conditions: dict = Field(default_factory=dict)
+    clinical_authorization: str = Field(min_length=10, max_length=500)
+
+    @field_validator("scheduled_for")
+    @classmethod
+    def aware(cls, v):
+        return _aware(v)
+
+
+class ChallengeRecord(Strict):
+    meal_id: UUID
+    conditions: dict = Field(default_factory=dict)
+
+
+class ChallengeInvalidate(Strict):
+    reason: str = Field(min_length=5, max_length=1000)
+
+
+class ProposedMeal(Strict):
+    label: str = Field(min_length=1, max_length=120)
+    items: list[ItemInput] = Field(min_length=1, max_length=40)
+    preparation: str = Field(default="", max_length=500)
+
+
+class ProspectiveInput(Strict):
+    alternatives: list[ProposedMeal] = Field(min_length=1, max_length=6)
+    planned_at: datetime | None = None
+    timezone: str = "UTC"
+    mode: Literal["descriptive", "experimental"] = "descriptive"
+    include_substitutions: bool = True
+
+    @field_validator("planned_at")
+    @classmethod
+    def aware(cls, v):
+        return _aware(v)
+
+
+class RecipeProfileInput(Strict):
+    meal_types: list[Literal["breakfast", "lunch", "dinner", "snack"]] = Field(min_length=1)
+    prep_minutes: int | None = Field(default=None, ge=0, le=600)
+    tags: list[str] = Field(default_factory=list, max_length=30)
+    cuisine: str | None = Field(default=None, max_length=80)
+
+
+class WeeklyPlanInput(Strict):
+    mode: Literal["A", "B", "C"] = "A"
+    days: int = Field(default=7, ge=1, le=7)
+    include_snack: bool = False
+    energy_min: float = Field(ge=800, le=6000)
+    energy_max: float = Field(ge=800, le=7000)
+    protein_min: float = Field(ge=0)
+    fiber_min: float = Field(ge=0)
+    carb_max: float | None = Field(default=None, ge=0)
+    nutrient_bounds: dict[str, tuple[float, float]] = Field(default_factory=dict)
+    excluded_allergens: list[str] = Field(default_factory=list)
+    excluded_recipe_ids: list[UUID] = Field(default_factory=list)
+    required_tags: list[str] = Field(default_factory=list)
+    max_recipe_repeats_per_week: int = Field(default=2, ge=1, le=7)
+    max_prep_minutes_per_day: int | None = Field(default=None, ge=0)
+    budget_per_day: float | None = Field(default=None, ge=0)
+    strategy: Literal[
+        "mediterranean", "maintenance", "higher_protein", "low_carbohydrate", "ketogenic"
+    ] = "maintenance"
+    ketogenic_authorization: str | None = None
+    clinical_safety_constraints: dict = Field(default_factory=dict)
+    medication_acknowledgements: list[str] = Field(default_factory=list)
+    research_authorization: str | None = None
+    supersedes_id: UUID | None = None
+
+    @field_validator("energy_max")
+    @classmethod
+    def ordered(cls, v, info):
+        if "energy_min" in info.data and v < info.data["energy_min"]:
+            raise ValueError("energy_max must be at least energy_min")
+        return v
+
+
+class CalibrationInput(Strict):
+    method: Literal["random-slopes-eb-v1", "ridge-to-population-v1"] = "random-slopes-eb-v1"
+    research_reference: str = Field(min_length=10, max_length=500)
+
+
+class MetabolicPsychiatryInput(Strict):
+    pairs: list[tuple[str, str]] = Field(min_length=1, max_length=12)
+    lag_days: int = Field(default=1, ge=0, le=7)

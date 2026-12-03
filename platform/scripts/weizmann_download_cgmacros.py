@@ -55,6 +55,15 @@ def main():
     for name in SIDE_FILES:
         fetch(BASE + name, root / name)
     license_text = (root / "LICENSE.txt").read_text()
+    license_source = "LICENSE.txt"
+    if not license_text.strip():
+        # Observed 2026-12-03: the S3 mirror serves an empty LICENSE.txt although SHA256SUMS lists
+        # a non-empty file. Fall back to PhysioNet's rendered licence page; record the discrepancy.
+        (root / "LICENSE.txt").unlink()
+        page = "https://physionet.org/content/cgmacros/view-license/1.0.0/"
+        with urllib.request.urlopen(urllib.request.Request(page, headers=HEADERS), timeout=60) as r:
+            license_text = r.read().decode()
+        license_source = page + " (LICENSE.txt mirror returned 0 bytes)"
     if "NonCommercial" not in license_text or "ShareAlike" not in license_text:
         raise ValueError("CGMacros licence changed; review before use")
     expected = {}
@@ -90,6 +99,7 @@ def main():
                     "official_sha256_verified": True,
                     "retrieved_at": datetime.now(UTC).isoformat(),
                     "license": "CC-BY-NC-SA-4.0",
+                    "license_verified_from": license_source,
                     "use": "non-commercial research only; no commercial model or artifact",
                     "photographs_extracted": False,
                     "files": extracted,
@@ -100,6 +110,7 @@ def main():
         if not args.keep_archive:
             archive.unlink()
     for name in SIDE_FILES[2:]:
+        # DataDictionary files are verified against the official SHA256SUMS listing.
         if sha256(root / name) != expected[name]:
             raise ValueError("Checksum mismatch: " + name)
     print(json.loads((root / "extracted.json").read_text())["archive_sha256"], "verified")

@@ -1107,6 +1107,8 @@ def export(patient_id: UUID, user=AUTH, db: Session = DB):
         "individual_bayesian_beliefs",
         "individual_belief_updates",
         "research_recommendations",
+        "prospective_meal_analyses",
+        "individual_calibrations",
     ]:
         if name in result.get("records", {}):
             result["records"][name] = [
