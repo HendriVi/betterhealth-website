@@ -116,12 +116,13 @@ status `draft` (exact version).
 
 ## 7. Metabolic-intelligence phase (commercial data, transfer, individual learning)
 
-All commands run from `platform/` with `PYTHONPATH=backend:.`. They reuse `research/raw/{duke,but,cgmacros}`; nothing is downloaded.
+All commands run from `platform/` with `PYTHONPATH=backend:.`. They reuse `research/raw/{duke,but,cgmacros}`; nothing is downloaded. Hall 2018 needs the four small supporting-information files listed in `research/raw/hall2018/SOURCE.md` (download them from journals.plos.org, `article/file?type=supplementary&id=10.1371/journal.pbio.2005143.s0NN`, and check them against `SHA256SUMS.txt`, which is reproduced in the data-rights document).
 
 ```bash
 uv run python scripts/individual_learning_evaluate.py   # ~70 s -> research/metabolic-intelligence/reports/individual-learning.json
 uv run python scripts/metabolic_transfer.py             # ~75 s -> research/metabolic-intelligence/reports/transfer.json
 uv run python scripts/build_commercial_prior.py         # Duke+BUT prior + .sha256 + manifest; never installs
+uv run python scripts/standardized_meal_evaluate.py     # <1 s -> reports/standardized-meals.json (Hall 2018, CC BY 4.0)
 # Optional, explicit only: --install [--force] copies it to <MODEL_ARTIFACT_ROOT>/precision/population-state.json
 ```
 

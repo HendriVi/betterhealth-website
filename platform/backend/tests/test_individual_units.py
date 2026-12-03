@@ -199,3 +199,21 @@ def test_dataset_rights_registry():
 
     assert LICENSES["cgmacros"]["commercial_use"] is False
     assert LICENSES["duke"]["commercial_use"] and LICENSES["but"]["commercial_use"]
+    assert LICENSES["hall"]["license"] == "CC-BY-4.0" and LICENSES["hall"]["commercial_use"]
+
+
+def test_hall_standardized_meals_transcription():
+    from app.glucose.quality import SENSORS
+
+    from ml.research.cohort_series import HALL_MEALS, SENSOR
+
+    # S5 Table of Hall et al. 2018 (whole meal, grams / kcal)
+    assert HALL_MEALS["PB"]["carbohydrate"] == 51 and HALL_MEALS["Bar"]["carbohydrate"] == 48
+    assert HALL_MEALS["CF"] == {
+        "energy": 280.0,
+        "fat": 2.5,
+        "carbohydrate": 54.0,
+        "fiber": 3.3,
+        "protein": 11.0,
+    }
+    assert SENSOR["hall"] in SENSORS

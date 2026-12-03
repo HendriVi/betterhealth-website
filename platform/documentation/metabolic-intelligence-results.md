@@ -386,7 +386,10 @@ The default reaches the ≥10-response region in which individual learning helpe
 6. Repeated-meal memory rarely answers in free-living data (§4.2).
 7. The external prior's intervals were miscalibrated on CGMacros and Duke (§4.3).
 8. Design A at k = 5 showed no Bayes gain on BUT or CGMacros; gains appear from about 10 meals (§4.3).
-9. Shanghai cannot be used (no licence), and no other commercial dataset was found (§2).
+9. Shanghai cannot be used (no licence). The only additional commercial dataset found is Hall 2018, a small standardized-meal set (§2, §10).
+10. quality-v1 rates 32% of correctly timed standardized meals as low timestamp confidence (§10.2).
+11. Standardized meals are poorly reproducible within a person (median CV 44%), and one-replicate personal ranking did not beat the population ranking (§10.3–10.4).
+12. The commercial prior has Spearman 0.00 on Hall 2018 (§10.6).
 
 ## 9. Limitations
 
@@ -395,3 +398,87 @@ The default reaches the ≥10-response region in which individual learning helpe
 - "Same meal" keys are approximations: normalised food names, or identical macronutrients in CGMacros.
 - The calibration protocol's information estimates use assumed scorable fractions.
 - None of this shows clinical benefit. The prospective protocol (`documentation/prospective-validation-protocol.md`) is a draft that requires ethics, regulatory and registry approvals before use.
+
+## 10. Standardized meals: Hall et al. 2018 (added 2026-12-03, second session)
+
+Source: `research/metabolic-intelligence/reports/standardized-meals.json` (`scripts/standardized_meal_evaluate.py`, under 1 s). Hall 2018 is CC BY 4.0 and therefore commercially usable. Thirty adults (20 without diabetes, 7 with prediabetes, 3 with diabetes; Dexcom G4, 5-minute sampling) each ate three standardized breakfasts twice: bread with peanut butter (51 g carbohydrate, 20 g fat, 12 g fibre), an energy bar (48 g, 18 g fat) and cereal with milk and raisins (54 g, 2.5 g fat). Meal starts were set by the study. Hall was not used to fit anything; this is an independent check.
+
+### 10.1 Scorable fraction of structured meals
+
+150 of 176 meals (85%) were scorable under v1. The others had insufficient CGM coverage (22) or data (4). This is the first measured value for the calibration protocol's structured-meal assumption (0.85), and it agrees. Habitual-meal fractions remain assumptions for meals logged *with* a spacing instruction. Without one, free-living data give 26% (BUT), 38% (Duke) and 72% (CGMacros), around the assumed 0.30.
+
+### 10.2 Timestamp confidence on correctly timed meals: a specificity problem
+
+On meals whose start was recorded by the study, quality-v1 rated 66.5% high, 1.1% medium and **32.4% low**. The median onset of the rise was 5 min (IQR 0–20). The "low" ratings break down as follows:
+
+| Reason | Meals |
+|---|---|
+| No glucose rise after a carbohydrate meal | 29 |
+| Glucose rose before the recorded start | 21 |
+| Rise more than 50 min after the start | 7 |
+
+Most "low" ratings therefore reflect physiology (flat responses, pre-meal drift) or the 5-minute sampling grid, not wrong timing. "Low timestamp confidence" must not be read as "wrong time". This also explains why excluding such meals did not help learning (§5.2). On these standardized meals, excluding them also **lowered** the ICC (0.70 → 0.53), because it removes flat responders and so reduces between-person spread. It still lowered the CV (44% → 33%).
+
+No rule change was made: thresholds were fixed before evaluation and are not retuned on evaluation data. The finding is recorded as a limitation of quality-v1 (see NEXT_STEPS).
+
+### 10.3 Reproducibility of standardized meals
+
+| | Groups (person × meal) | ICC | Median CV | Reproducible (CV ≤ 35%) | Within-person SD |
+|---|---|---|---|---|---|
+| All three meals | 60 | 0.70 | 44% | 43% | 73.0 |
+| Cereal, milk, raisins | 20 | 0.84 | 34% | 55% | 68.8 |
+| Bread + peanut butter | 21 | 0.35 | 52% | 33% | 55.5 |
+| Energy bar | 19 | 0.33 | 52% | 42% | 91.9 |
+
+Even fully standardized, fasted breakfasts vary by about 44% (median CV) within a person. Only the low-fat, high-sugar cereal meal separated people reliably (ICC 0.84). Implications for the calibration protocol:
+
+- The **reference meal should be low in fat and fibre and high in carbohydrate**, as in the protocol's 50 g reference.
+- **Two repeats** of a mixed meal do not establish a reliable personal response.
+
+### 10.4 Personal meal ranking from one replicate: not better than population knowledge
+
+Ten people had all six meals scorable. The population order of responses, lowest to highest, was peanut butter < bar < cereal.
+
+| Agreement with replicate 2 | Personal (replicate 1) | Population order | Difference [95% CI] | Chance |
+|---|---|---|---|---|
+| Lowest-response meal | 0.60 | 0.60 | [−0.5, 0.5] | 0.33 |
+| Highest-response meal | 0.50 | 0.30 | [−0.1, 0.6] | 0.33 |
+| Pairwise order | 0.67 | 0.63 | [−0.23, 0.30] | 0.50 |
+
+The median Kendall τ between replicates was 0.33. With one measurement per meal, a personal ranking was not shown to beat the population ranking (n = 10, wide intervals). This argues against ranking meals for a client from single measurements. It is consistent with the platform rule that prospective comparison never ranks meals.
+
+### 10.5 Predicting the second replicate
+
+76 second-replicate meals from 29 people were predicted, each from that person's earlier meals only:
+
+| Method | Answered | MAE | Interval coverage | Δ own mean [95% CI] | Δ population meal mean [95% CI] |
+|---|---|---|---|---|---|
+| Population mean of the same meal (others, leave-one-person-out) | 1.00 | 84.1 | 0.88 | +16.7 [0.5, 38.0] | — |
+| `individual-mean-v1` | 0.57 | 72.2 | 0.86 | — | −16.7 [−38.0, −0.5] |
+| `repeated-meal-v1` (one earlier replicate) | 0.50 | 83.1 | 0.82 | +5.1 [−14.2, 23.5] | −6.2 [−27.9, 14.4] |
+| `similar-meal-v1` | 0.55 | 74.8 | 0.81 | +1.3 [−15.6, 18.2] | −14.6 [−35.7, 8.9] |
+| `individual-bayes-v1` | 0.09 (n = 7) | 65.7 | 1.00 | +9.4 [−8.8, 31.1] | +13.7 [−10.9, 35.8] |
+| Commercial prior, population only | 0.67 | 97.2 | n/a | +17.9 [−12.7, 46.1] | −0.8 [−16.0, 15.4] |
+
+`individual-auto-v1` equals the own mean here, and ridge never answered.
+
+Findings:
+
+- The person's own average level predicted their next standardized meal better than knowing which meal it was. Person-level differences dominate meal-level differences in these data.
+- A single earlier measurement of the *same* meal was no better than the own mean, consistent with the within-person CV of about 44%.
+- The regression learners rarely answer with at most five earlier meals, which is by design.
+
+### 10.6 Third independent external validation of `population-prior-duke-but-v1`
+
+On all 150 scorable Hall meals:
+
+| Measure | Value |
+|---|---|
+| MAE | 91.2 (Hall mean-oracle 93.0) |
+| R² | −0.11 |
+| Spearman across meals | 0.00 |
+| Median within-person Spearman | 0.26 |
+| Out of distribution | 34% |
+| Mean prediction vs observed | 112.8 vs 138.2 |
+
+The prior has no predictive value on standardized meals in a population that includes prediabetes and diabetes. This confirms the "weak" verdict in §7, and the prior stays research-only and uninstalled.

@@ -1,4 +1,4 @@
-"""Per-participant glucose series and logged meals for Duke, BUT and CGMacros (research reader).
+"""Per-participant glucose series and logged meals for Duke, BUT, Hall 2018 and CGMacros.
 
 Each dataset is read on its own; subject identifiers carry a dataset prefix and nobody is linked
 across datasets. CGMacros is CC BY-NC-SA 4.0: callers must keep its outputs research-only and
@@ -41,6 +41,15 @@ LICENSES = {
         "Food Intake Database (BUT CGM) 1.0.0, PhysioNet. CC BY 4.0. Changes: meal-level "
         "responses derived; no raw data redistributed.",
     },
+    "hall": {
+        "dataset": "Hall et al. 2018 Glucotypes, PLoS Biol 16(7):e2005143, supporting information",
+        "license": "CC-BY-4.0",
+        "commercial_use": True,
+        "derived_models": "Permitted with attribution and indication of changes (CC BY 4.0 s.3)",
+        "attribution": "Hall H, Perelman D, Breschi A, et al. Glucotypes reveal new patterns of "
+        "glucose dysregulation. PLoS Biol 2018;16(7):e2005143. CC BY 4.0. Changes: meal-level "
+        "responses derived; no raw data redistributed.",
+    },
     "cgmacros": {
         "dataset": "CGMacros 1.0.0 (PhysioNet)",
         "license": "CC-BY-NC-SA-4.0",
@@ -52,6 +61,7 @@ LICENSES = {
 SENSOR = {
     "duke": "dexcom_g6",
     "but": "dexcom_g7",
+    "hall": "dexcom_g4",
     "cgmacros": "dexcom_g6",
     "cgmacros-libre": "libre_pro",
 }
@@ -174,6 +184,65 @@ def but_subjects(root) -> list[Subject]:
             existing.meals += meals
         else:
             out.append(Subject("but", "but:" + sid, SENSOR["but"], rows, meals, info.get(sid, {})))
+    return out
+
+
+# Hall 2018 S5 Table (image), transcribed: whole-meal values. Each meal was eaten twice after an
+# overnight fast; S6 Data holds glucose from 30 min before to 150 min after the start of the meal.
+HALL_MEALS = {
+    "PB": {"energy": 430.0, "fat": 20.0, "carbohydrate": 51.0, "fiber": 12.0, "protein": 18.0},
+    "Bar": {"energy": 370.0, "fat": 18.0, "carbohydrate": 48.0, "fiber": 6.0, "protein": 9.0},
+    "CF": {"energy": 280.0, "fat": 2.5, "carbohydrate": 54.0, "fiber": 3.3, "protein": 11.0},
+}
+HALL_PREMEAL_MINUTES = 30
+
+
+def hall_subjects(root) -> list[Subject]:
+    """Standardized-meal responses (CC BY 4.0). Meal start = first sample + 30 min, per S6 Data.
+
+    Only the per-meal windows are distributed, so contamination by other meals cannot be checked
+    from the data; the protocol (fasted, standardized breakfast) makes it unlikely.
+    """
+    root = Path(root)
+    d = pd.read_csv(root / "pbio.2005143.s015.tsv", sep="\t")
+    d["at"] = pd.to_datetime(d["time"], errors="coerce", utc=True)
+    d["v"] = pd.to_numeric(d["GlucoseValue"], errors="coerce") / MGDL
+    d = d.dropna(subset=["at", "v"])
+    d = d[d["v"].between(1.5, 35)]
+    info: dict[str, dict] = {}
+    db = root / "pbio.2005143.s014.db"
+    if db.exists():
+        import sqlite3
+
+        with sqlite3.connect(db) as con:
+            clinical = pd.read_sql_query(
+                "select userID, Age, BMI, A1C, diagnosis from clinical", con
+            )
+        info = {
+            str(r.userID): {"age": r.Age, "bmi": r.BMI, "hba1c": r.A1C, "diagnosis": r.diagnosis}
+            for r in clinical.itertuples()
+        }
+    out: list[Subject] = []
+    for user, g in d.groupby("userID"):
+        g = g.drop_duplicates("at").sort_values("at")
+        rows = list(zip(g["at"].array.to_pydatetime(), g["v"].astype(float)))
+        meals = []
+        for label, w in g.groupby("Meal"):
+            kind = str(label).split()[0]
+            if kind not in HALL_MEALS:
+                continue
+            start = w["at"].min() + pd.Timedelta(minutes=HALL_PREMEAL_MINUTES)
+            meals.append(
+                {
+                    "at": start.to_pydatetime(),
+                    **HALL_MEALS[kind],
+                    "key": "standardized:" + kind,
+                    "replicate": str(label),
+                }
+            )
+        out.append(
+            Subject("hall", f"hall:{user}", SENSOR["hall"], rows, meals, info.get(str(user), {}))
+        )
     return out
 
 

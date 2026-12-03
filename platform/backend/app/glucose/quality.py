@@ -31,6 +31,12 @@ CARB_EXPECT_RISE = 20.0
 
 # Sensor registry. Only facts needed for processing; no accuracy claims are encoded.
 SENSORS: dict[str, dict] = {
+    "dexcom_g4": {
+        "family": "dexcom",
+        "native_interval_minutes": 5,
+        "warmup_hours": 2,
+        "recommended_conventions": ["iauc-v1-premeal15min-positive-linear-maxgap15"],
+    },
     "dexcom_g6": {
         "family": "dexcom",
         "native_interval_minutes": 5,
