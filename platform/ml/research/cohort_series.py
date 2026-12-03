@@ -20,7 +20,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 from app.glucose.processing import CONVENTION, response_profile
-from app.glucose.quality import contamination, timestamp_confidence
+from app.glucose.quality import QUALITY_VERSION, contamination, timestamp_confidence_versioned
 
 MGDL = 18.0182
 LICENSES = {
@@ -295,6 +295,7 @@ def meal_events(
     convention: str = CONVENTION,
     shift_minutes: float = 0.0,
     quality: bool = True,
+    quality_version: str = QUALITY_VERSION,
 ) -> pd.DataFrame:
     """One row per logged meal: target under `convention`, nutrients, quality descriptors."""
     records: list[dict[str, Any]] = []
@@ -324,7 +325,9 @@ def meal_events(
                 "premeal_trend": p.get("premeal_trend_mmol_l_per_h"),
             }
             if quality:
-                ts = timestamp_confidence(s.rows, at, m.get("carbohydrate"))
+                ts = timestamp_confidence_versioned(
+                    s.rows, at, m.get("carbohydrate"), quality_version
+                )
                 ct = contamination(s.rows, at, others)
                 row.update(
                     ts_confidence=ts["confidence"],

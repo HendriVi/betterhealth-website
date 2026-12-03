@@ -13,6 +13,7 @@ import json
 import math
 from datetime import datetime
 from pathlib import Path
+from typing import Literal
 from uuid import UUID
 
 import numpy as np
@@ -1326,10 +1327,16 @@ def research_report(report: str, user=AUTH):
 def response_quality(
     patient_id: UUID,
     exclude_low_timestamp_confidence: bool = False,
+    quality_version: Literal["quality-v1", "quality-v2"] = "quality-v1",
     user=AUTH,
     db: Session = DB,
 ):
-    """Timestamp confidence, contamination, sensor metadata and reproducibility (descriptive)."""
+    """Timestamp confidence, contamination, sensor metadata and reproducibility (descriptive).
+
+    quality-v2 (opt-in) rates flat responses as unverifiable instead of low; it removes most
+    false alarms on correctly timed meals but loses signal where meals were logged late
+    (documentation/metabolic-intelligence-results.md section 13).
+    """
     patient_access(db, user, patient_id)
     readings, _, records, _ = memory_entries(db, patient_id)
     providers, sensors = _quality_inputs(db, patient_id)
@@ -1339,6 +1346,7 @@ def response_quality(
         providers,
         sensors,
         {"exclude_low_timestamp_confidence": exclude_low_timestamp_confidence},
+        quality_version,
     )
     db.commit()
     return report

@@ -130,6 +130,29 @@ def test_quality_timestamp_confidence_and_onset():
     flat = trace([])
     assert timestamp_confidence(flat, meal, 60)["confidence"] == "low"
     assert timestamp_confidence(flat, meal, 5)["confidence"] == "unverifiable"
+    assert timestamp_confidence(flat, meal, 60)["response_shape"] == "flat"
+    assert timestamp_confidence(rows, meal, 50)["response_shape"] == "rise"
+
+
+def test_quality_v2_separates_flat_response_from_timing():
+    from app.glucose.quality import QUALITY_V2, timestamp_confidence_versioned
+
+    rows = trace([60])
+    meal = T0 + timedelta(minutes=60)
+    v2 = timestamp_confidence_versioned(rows, meal, 50, QUALITY_V2)
+    assert v2["confidence"] == "high" and v2["version"] == QUALITY_V2
+    # Known v2 limitation (results section 13): logged 25 min late, the pre-meal baseline already
+    # contains the rise, the crossing falls at -5 min and v2 does NOT flag it; v1 does.
+    late = timestamp_confidence_versioned(rows, meal + timedelta(minutes=25), 50, QUALITY_V2)
+    assert late["confidence"] == "high"
+    assert timestamp_confidence(rows, meal + timedelta(minutes=25), 50)["confidence"] == "low"
+    flat = timestamp_confidence_versioned(trace([]), meal, 60, QUALITY_V2)
+    assert flat["confidence"] == "unverifiable" and flat["response_shape"] == "flat"
+    assert "expected" in flat["reason"]
+    # v1 stays the default and is unchanged.
+    assert timestamp_confidence_versioned(trace([]), meal, 60)["confidence"] == "low"
+    with pytest.raises(ValueError):
+        timestamp_confidence_versioned(rows, meal, 50, "quality-v9")
 
 
 def test_contamination_flags_and_policy():

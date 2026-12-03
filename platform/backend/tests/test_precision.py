@@ -702,6 +702,16 @@ def test_response_quality_and_protocol_design(journey):
     assert q["sensor"]["observed_median_interval_minutes"] == 5.0
     assert any(g["n"] == 3 for g in q["reproducibility"]["groups"].values())
     assert "never changed automatically" in q["notice"]
+    assert all(m["timestamp"]["response_shape"] in {"flat", "rise", None} for m in q["meals"])
+    q2 = c.get(
+        P + f"/precision/patients/{pid}/response-quality",
+        headers=h["c"],
+        params={"quality_version": "quality-v2"},
+    )
+    assert q2.status_code == 200 and q2.json()["version"] == "quality-v2"
+    bad = {"quality_version": "quality-v9"}
+    url = P + f"/precision/patients/{pid}/response-quality"
+    assert c.get(url, headers=h["c"], params=bad).status_code == 422
     design = P + "/precision/calibration-protocols/design"
     assert c.post(design, headers=h["p"], json={}).status_code == 403
     d = c.post(design, headers=h["c"], json={})

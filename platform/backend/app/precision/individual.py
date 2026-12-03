@@ -16,7 +16,7 @@ from app.glucose.quality import (
     contamination,
     reproducibility_assessment,
     sensor_metadata,
-    timestamp_confidence,
+    timestamp_confidence_versioned,
     usable_for_learning,
 )
 
@@ -31,15 +31,21 @@ def _nutrient(nutrients, code):
     return float(value) if value is not None else None
 
 
-def meal_quality(readings, records, providers=(), sensors=(), policy=None) -> list[dict]:
-    """Quality descriptors for each confirmed meal with a derived response record."""
+def meal_quality(
+    readings, records, providers=(), sensors=(), policy=None, version=QUALITY_VERSION
+) -> list[dict]:
+    """Quality descriptors for each confirmed meal with a derived response record.
+
+    `version` selects the timestamp-confidence rules (quality-v1 default; quality-v2 opt-in).
+    Learning (`history`) always uses the default.
+    """
     times = [m.consumed_at for m, _ in records]
     sensor = sensor_metadata(providers[0] if len(set(providers)) == 1 else None, readings)
     out = []
     for meal, record in records:
         carbs = _nutrient(record.composition.get("nutrients"), "carbohydrate")
         started = [s.started_at for s in sensors if s.started_at <= meal.consumed_at]
-        ts = timestamp_confidence(readings, meal.consumed_at, carbs)
+        ts = timestamp_confidence_versioned(readings, meal.consumed_at, carbs, version)
         ct = contamination(
             readings,
             meal.consumed_at,
@@ -58,6 +64,7 @@ def meal_quality(readings, records, providers=(), sensors=(), policy=None) -> li
                     for k in [
                         "confidence",
                         "reason",
+                        "response_shape",
                         "onset_minutes",
                         "suggested_offset_minutes_for_review",
                     ]
@@ -70,8 +77,10 @@ def meal_quality(readings, records, providers=(), sensors=(), policy=None) -> li
     return out
 
 
-def quality_report(readings, records, providers=(), sensors=(), policy=None) -> dict:
-    meals = meal_quality(readings, records, providers, sensors, policy)
+def quality_report(
+    readings, records, providers=(), sensors=(), policy=None, version=QUALITY_VERSION
+) -> dict:
+    meals = meal_quality(readings, records, providers, sensors, policy, version)
     groups: dict[str, list[float]] = {}
     for meal, record in records:
         if record.status == "ok" and record.iauc_positive is not None:
@@ -81,7 +90,7 @@ def quality_report(readings, records, providers=(), sensors=(), policy=None) -> 
         c = m["timestamp"]["confidence"]
         counts[c] = counts.get(c, 0) + 1
     return {
-        "version": QUALITY_VERSION,
+        "version": version,
         "sensor": sensor_metadata(providers[0] if len(set(providers)) == 1 else None, readings),
         "providers": sorted(set(providers)),
         "meals": meals,
@@ -94,7 +103,9 @@ def quality_report(readings, records, providers=(), sensors=(), policy=None) -> 
             {k: v for k, v in groups.items() if len(v) >= 2}
         ),
         "notice": "Descriptive data-quality information. Meal times are never changed "
-        "automatically; suggested offsets are for review only.",
+        "automatically; suggested offsets are for review only. Low timestamp confidence does "
+        "not prove a wrong time: flat responses (response_shape 'flat') are often rated low "
+        "under quality-v1.",
     }
 
 

@@ -160,9 +160,15 @@ def timestamp_confidence(rows, meal_at: datetime, carbohydrate_g: float | None =
                 "confidence": "low",
                 "reason": "no glucose rise after a carbohydrate-containing meal "
                 "(timing, portion or logging may be wrong)",
+                "response_shape": "flat",
                 **onset,
             }
-        return {"confidence": "unverifiable", "reason": "no rise expected or observed", **onset}
+        return {
+            "confidence": "unverifiable",
+            "reason": "no rise expected or observed",
+            "response_shape": "flat",
+            **onset,
+        }
     o = onset["onset_minutes"]
     if EXPECTED_ONSET[0] - EARLY_TOLERANCE <= o <= EXPECTED_ONSET[1]:
         confidence, reason = "high", "rise begins within the expected 0-35 min"
@@ -178,9 +184,77 @@ def timestamp_confidence(rows, meal_at: datetime, carbohydrate_g: float | None =
     return {
         "confidence": confidence,
         "reason": reason,
+        "response_shape": "rise",
         "suggested_offset_minutes_for_review": round(o - TYPICAL_ONSET),
         **onset,
     }
+
+
+QUALITY_V2 = "quality-v2"
+QUALITY_VERSIONS = (QUALITY_VERSION, QUALITY_V2)
+
+
+def timestamp_confidence_v2(rows, meal_at: datetime, carbohydrate_g: float | None = None) -> dict:
+    """quality-v2: separate timing evidence from response size. Descriptive; never corrects.
+
+    Changes from v1, fixed before the free-living evaluation (motivated by the Hall 2018
+    standardized-meal diagnostic, which is therefore a development set, not a test):
+      * a flat response (no clear rise) carries no evidence about timing -> "unverifiable", with
+        `response_shape: flat`, instead of "low";
+      * "rose before the logged time" requires the threshold crossing (>= RISE_MIN above the
+        pre-meal median) to precede the logged time by more than EARLY_TOLERANCE; the walked-back
+        onset alone is too noisy at 5-15 min sampling to call a meal mistimed.
+    Other thresholds are those of v1.
+    """
+    onset = rise_onset(rows, meal_at)
+    carbs = carbohydrate_g if carbohydrate_g is not None and math.isfinite(carbohydrate_g) else None
+    if onset["status"] == "insufficient_data":
+        return {
+            "confidence": "unverifiable",
+            "reason": "insufficient CGM around meal",
+            "version": QUALITY_V2,
+            **onset,
+        }
+    if onset["status"] == "no_clear_rise":
+        expected = carbs is not None and carbs >= CARB_EXPECT_RISE
+        return {
+            "confidence": "unverifiable",
+            "reason": "no clear glucose rise; timing cannot be checked from glucose"
+            + (" (a rise was expected from the logged carbohydrate)" if expected else ""),
+            "response_shape": "flat",
+            "version": QUALITY_V2,
+            **onset,
+        }
+    o, crossing = onset["onset_minutes"], onset["crossing_minutes"]
+    if crossing < EXPECTED_ONSET[0] - EARLY_TOLERANCE:
+        confidence, reason = (
+            "low",
+            "glucose had already risen before the logged time (logged late or earlier intake)",
+        )
+    elif o <= EXPECTED_ONSET[1]:
+        confidence, reason = "high", "rise begins within the expected 0-35 min"
+    elif o <= LATE_LIMIT:
+        confidence, reason = "medium", "rise begins later than expected"
+    else:
+        confidence, reason = "low", "rise begins >50 min after the logged time (logged early?)"
+    return {
+        "confidence": confidence,
+        "reason": reason,
+        "response_shape": "rise",
+        "suggested_offset_minutes_for_review": round(o - TYPICAL_ONSET),
+        "version": QUALITY_V2,
+        **onset,
+    }
+
+
+def timestamp_confidence_versioned(
+    rows, meal_at: datetime, carbohydrate_g: float | None = None, version: str = QUALITY_VERSION
+) -> dict:
+    if version == QUALITY_V2:
+        return timestamp_confidence_v2(rows, meal_at, carbohydrate_g)
+    if version != QUALITY_VERSION:
+        raise ValueError(f"unknown quality version {version}")
+    return timestamp_confidence(rows, meal_at, carbohydrate_g)
 
 
 def contamination(
