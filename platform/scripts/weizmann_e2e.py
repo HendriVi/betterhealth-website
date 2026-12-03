@@ -477,6 +477,79 @@ def main():
         all("prediction_abstained" in a["evidence_status"] for a in r.json()["alternatives"]),
     )
 
+    # 9b/10b individual-only learning (no population prior), data quality, protocol design
+    r = run.c.get(f"/precision/patients/{pid}/response-quality", headers=c)
+    quality = r.json() if r.status_code == 200 else {}
+    run.check(
+        9,
+        "response quality: timestamp confidence and contamination per meal",
+        r.status_code == 200
+        and quality["meals"]
+        and all("confidence" in m["timestamp"] for m in quality["meals"]),
+        quality.get("summary"),
+    )
+    r = run.c.post(
+        f"/precision/patients/{pid}/calibrations",
+        headers=p,
+        json={"method": "individual-only-v1", "research_reference": "SYNTHETIC research E2E"},
+    )
+    run.check(9, "patient cannot fit individual-only model", r.status_code == 403, r.status_code)
+    r = run.c.post(
+        f"/precision/patients/{pid}/calibrations",
+        headers=c,
+        json={"method": "individual-only-v1", "research_reference": "SYNTHETIC research E2E"},
+    )
+    ind = r.json() if r.status_code == 201 else {}
+    run.check(
+        9,
+        "individual-only model fitted from own measured responses (no population prior)",
+        ind.get("status") in {"experimental", "abstained"} and ind.get("research_only") is True,
+        {k: ind.get(k) for k in ["status", "n_meals", "reason"]},
+    )
+    unc = run.c.get(f"/precision/patients/{pid}/model-uncertainty", headers=c).json()
+    run.check(
+        9,
+        "individual-only uncertainty reports no population prior",
+        unc.get("population_prior_used") is False,
+        unc.get("status"),
+    )
+    huge = {
+        "label": "huge bread",
+        "items": [{"food_id": foods["white_bread_meal"], "grams": 3000}],
+        "preparation": "standard",
+    }
+    r = run.c.post(
+        f"/precision/patients/{pid}/prospective-meals",
+        headers=c,
+        json={**body, "mode": "experimental", "alternatives": body["alternatives"] + [huge]},
+    )
+    exp = {a["label"]: a["experimental"] for a in r.json()["alternatives"]}
+    allowed = {"experimental_prediction_available", "prediction_abstained"}
+    run.check(
+        10,
+        "individual-only estimates carry intervals or abstain; never forced",
+        all(e["status"] in allowed for e in exp.values())
+        and all(
+            e["interval90"][0] <= e["estimate"] <= e["interval90"][1]
+            for e in exp.values()
+            if e["status"] == "experimental_prediction_available"
+        ),
+        {k: e["status"] for k, e in exp.items()},
+    )
+    run.check(
+        10,
+        "unmeasured meal size abstains",
+        exp["huge bread"]["status"] == "prediction_abstained",
+        exp["huge bread"],
+    )
+    r = run.c.post("/precision/calibration-protocols/design", headers=c, json={"days": 14})
+    run.check(
+        9,
+        "14-day calibration protocol designed with expected information",
+        r.status_code == 200 and len(r.json()["schedule"]["days"]) == 14,
+        r.status_code,
+    )
+
     # 11 planning
     for name, slots in [
         ("white_bread_meal", ["breakfast"]),

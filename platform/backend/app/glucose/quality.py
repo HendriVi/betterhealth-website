@@ -3,7 +3,7 @@
 Everything here describes measurements; nothing changes a stored value or a meal time. A
 suggested timestamp offset is a descriptor for clinician or research review, never an automatic
 correction. Thresholds are fixed constants documented below and in
-documentation/metabolic-intelligence-methods.md; they were set from physiology and CGM
+documentation/metabolic-intelligence-results.md section 5; they were set from physiology and CGM
 documentation before any evaluation and were not tuned on the evaluation datasets.
 """
 
@@ -242,7 +242,9 @@ BLOCKING = {
 def usable_for_learning(response_status: str, confidence: str, flags, policy=None) -> dict:
     """Configurable measurement-quality filter for individual learning (descriptive default)."""
     policy = {
-        "exclude_low_timestamp_confidence": True,
+        # Off by default: in retrospective data, dropping low-confidence meals improved repeat
+        # reproducibility but not individual prediction (fewer meals outweighed less noise).
+        "exclude_low_timestamp_confidence": False,
         "exclude_flags": sorted(BLOCKING),
         **(policy or {}),
     }

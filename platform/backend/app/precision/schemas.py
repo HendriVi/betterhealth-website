@@ -201,7 +201,9 @@ class CalibrationInput(Strict):
         "random-slopes-eb-v1"
     )
     research_reference: str = Field(min_length=10, max_length=500)
-    exclude_low_timestamp_confidence: bool = True
+    # Default off: excluding low-confidence meals did not improve individual learning on Duke,
+    # BUT or CGMacros (metabolic-intelligence results, section 5); it remains available.
+    exclude_low_timestamp_confidence: bool = False
 
 
 class MetabolicPsychiatryInput(Strict):

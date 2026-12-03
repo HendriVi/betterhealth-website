@@ -99,7 +99,7 @@ def main():
             "note": "Personalised random-slopes posterior with a prior from the OTHER commercial "
             "dataset, compared against individual-only learners (individual-learning.json).",
         }
-    manifest = {
+    manifest: dict = {
         "artifact": NAME,
         "model": rs.VERSION,
         "created_at": datetime.now(UTC).isoformat(),
@@ -154,7 +154,7 @@ def main():
     path.write_text(text)
     (OUT / f"{NAME}.json.sha256").write_text(hashlib.sha256(text.encode()).hexdigest() + "\n")
     print("wrote", path)
-    print(json.dumps(manifest["validation"]["leave_one_dataset_out"], indent=2))
+    print(json.dumps(state["manifest"]["validation"]["leave_one_dataset_out"], indent=2))
     if args.install:
         from app.core.config import get_settings
 

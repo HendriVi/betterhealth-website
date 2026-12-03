@@ -146,9 +146,9 @@ def test_contamination_flags_and_policy():
     assert "other_meal_within_2h_after" in flags
     decision = usable_for_learning("ok", "high", flags)
     assert decision["usable"] is False
-    assert usable_for_learning("ok", "low", [], {"exclude_low_timestamp_confidence": False})[
-        "usable"
-    ]
+    assert usable_for_learning("ok", "low", [])["usable"]  # default keeps low-confidence meals
+    strict = {"exclude_low_timestamp_confidence": True}
+    assert not usable_for_learning("ok", "low", [], strict)["usable"]
     sensor = contamination(
         trace([60]), meal, sensor_started_at=meal - timedelta(hours=3), warmup_hours=2
     )

@@ -373,8 +373,10 @@ def individual_auto(history, query, min_track=5):
         return _abstain(m, base["reason"], len(history))
     carbs = [h["carbohydrate"] for h in history if _finite(h.get("carbohydrate"))]
     q = query.get("carbohydrate")
-    if carbs and _finite(q) and (
-        q < min(carbs) - RANGE_MARGIN_G or q > max(carbs) * 1.25 + RANGE_MARGIN_G
+    if (
+        carbs
+        and _finite(q)
+        and (q < min(carbs) - RANGE_MARGIN_G or q > max(carbs) * 1.25 + RANGE_MARGIN_G)
     ):
         # No learner, including the content-free mean, may speak for an unmeasured meal size.
         return _abstain(

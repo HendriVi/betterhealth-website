@@ -10,7 +10,8 @@
 - **Artifacts:** after changing the API or models, run
   `uv run python scripts/generate_artifacts.py` to regenerate OpenAPI and the ERD.
 - **Migrations:** `uv run alembic upgrade head` (alembic.ini is in `platform/`).
-- **Full workflow:** see `documentation/weizmann-extension-reproduction.md`.
+- **Full workflow:** see `documentation/weizmann-extension-reproduction.md` (section 7 covers the
+  metabolic-intelligence scripts).
 
 ## Rules carried by this codebase
 
@@ -34,6 +35,12 @@
 - **Reporting**
   - Report failed hypotheses.
   - Do not claim clinical efficacy or production readiness.
+- **Population priors:** never install one automatically. In staging/production, priors with an
+  NC licence or non-commercial sources are refused. `population-prior-duke-but-v1` is research-only.
+- **Individual-only learning:** uses only the patient's own measured responses; must abstain rather
+  than extrapolate; outputs follow the experimental-output rules above.
+- **Data quality:** timestamp confidence is descriptive; never shift meal times automatically.
+  Low-confidence meals stay in learning by default (filtering did not help; see results §5).
 - **Data:** do not delete data volumes, `research/raw/` or model artifacts without authorization.
 
 ## Current state

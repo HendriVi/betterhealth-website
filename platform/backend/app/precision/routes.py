@@ -1325,7 +1325,7 @@ def research_report(report: str, user=AUTH):
 @plain_result
 def response_quality(
     patient_id: UUID,
-    exclude_low_timestamp_confidence: bool = True,
+    exclude_low_timestamp_confidence: bool = False,
     user=AUTH,
     db: Session = DB,
 ):

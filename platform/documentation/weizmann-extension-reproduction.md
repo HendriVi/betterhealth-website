@@ -68,7 +68,7 @@ curl -s http://127.0.0.1:3000/health/ready              # {"status":"ready",...}
 # Synthetic admin; development databases only.
 uv run python scripts/weizmann_e2e.py --print-bootstrap-sql | \
   docker compose -f docker-compose.backend.yml exec -T db psql -q -U betterhealth -d betterhealth
-NO_PROXY=127.0.0.1,localhost uv run python scripts/weizmann_e2e.py   # 38/38 checks
+NO_PROXY=127.0.0.1,localhost uv run python scripts/weizmann_e2e.py   # 45/45 checks
 docker compose -f docker-compose.backend.yml stop        # keeps the named volume
 ```
 
@@ -107,6 +107,24 @@ examples in `documentation/openapi.json`). Regenerate the OpenAPI document and E
 | `GET /patients/{id}/report` | Longitudinal report |
 | `POST /patients/{id}/metabolic-psychiatry` | Exploratory, BH-corrected, no decisions |
 | `GET /research/{report}` | Read-only aggregate reports |
+| `GET /patients/{id}/response-quality` | quality-v1 per meal: timestamp confidence, contamination flags, usability, reproducibility. Descriptive; normal patient access and consent rules; `exclude_low_timestamp_confidence` defaults to false |
+| `POST /calibration-protocols/design` | Clinician only. calibration-protocol-v1 schedule, expected information (assumed scorable fractions) and alternatives; 422 when infeasible |
+| `POST /patients/{id}/calibrations` with `method: individual-only-v1` | Learns only from the patient's own measured responses; no population prior. Abstains below 3 usable responses; estimates carry 90% intervals or abstain |
 
 Plan approval stays on the existing `POST /api/v1/nutrition/plans/{id}/approve`, which accepts only
 status `draft` (exact version).
+
+## 7. Metabolic-intelligence phase (commercial data, transfer, individual learning)
+
+All commands run from `platform/` with `PYTHONPATH=backend:.`. They reuse `research/raw/{duke,but,cgmacros}`; nothing is downloaded.
+
+```bash
+uv run python scripts/individual_learning_evaluate.py   # ~70 s -> research/metabolic-intelligence/reports/individual-learning.json
+uv run python scripts/metabolic_transfer.py             # ~75 s -> research/metabolic-intelligence/reports/transfer.json
+uv run python scripts/build_commercial_prior.py         # Duke+BUT prior + .sha256 + manifest; never installs
+# Optional, explicit only: --install [--force] copies it to <MODEL_ARTIFACT_ROOT>/precision/population-state.json
+```
+
+If the Docker daemon is not running in a fresh container, start it with `dockerd > /tmp/dockerd.log 2>&1 &` before building.
+
+Results: `documentation/metabolic-intelligence-results.md`. Rights: `documentation/metabolic-intelligence-data-rights.md`. Prospective protocol (draft, unapproved): `documentation/prospective-validation-protocol.md`.

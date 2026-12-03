@@ -1,0 +1,397 @@
+# Metabolic intelligence: commercial data, transfer and individual learning — results (2026-12-03)
+
+All numbers come from three generated reports and one artifact manifest:
+
+- `research/metabolic-intelligence/reports/individual-learning.json`, from `scripts/individual_learning_evaluate.py`;
+- `research/metabolic-intelligence/reports/transfer.json`, from `scripts/metabolic_transfer.py`;
+- `research/metabolic-intelligence/artifacts/population-prior-duke-but-v1.json`, from `scripts/build_commercial_prior.py`.
+
+Nothing here is a clinical result. Every dataset is retrospective, free-living and from adults without diabetes treatment. Errors are mean absolute errors of the 2-hour positive incremental AUC in mmol/L·min (v1 convention `iauc-v1-premeal15min-positive-linear-maxgap15`), unless stated otherwise. Intervals are participant-bootstrap 95% confidence intervals. "Δ" is method minus comparator, so **negative means the method is better**.
+
+The earlier Weizmann-extension negative findings (`documentation/weizmann-extension-results.md`) still stand and are not revised here. In particular, population models did not transfer to independent data, and no DayTwo-style score exists.
+
+## 1. Summary
+
+| Question | Answer |
+|---|---|
+| Is a commercially usable population prior available? | One was built from Duke (ODC-By 1.0) and BUT (CC BY 4.0): 1,384 meals from 72 people. Leave-one-dataset-out validation is **weak**: it is no better than predicting the target dataset's own mean in one direction (duke→but MAE 64.3 vs 61.7) and only modestly better in the other (but→duke 74.4 vs 85.7). It is research-only and **not installed** by default |
+| Shanghai T1DM/T2DM | Not used. The current figshare record states no licence (`license: null`) |
+| Other commercially usable CGM + meal datasets | None found (§2) |
+| Why does transfer fail? | Duke↔BUT are statistically indistinguishable in their inputs (domain AUC ≈ 0.51), yet transfer is still near the mean-only level. The ceiling is the limited predictive content of logged nutrients, not a domain shift. CGMacros differs in meal size and response level (AUC ≈ 0.78); recalibration fixes scale but adds no ranking (§3) |
+| Can a person's own data replace a population model? | Partly. `individual-bayes-v1` beat the person's own mean from about 5–9 scorable meals (BUT) or 10–19 (Duke, CGMacros). It matched the within-dataset population model on BUT and beat it on CGMacros at 10–39 meals. 77–82% of people with at least 10 history meals benefited (§4) |
+| Does timestamp-quality filtering help learning? | **No** (failed hypothesis). It did improve repeated-meal reproducibility. The API default therefore keeps low-confidence meals (§5) |
+| Sensor calibration (Libre vs Dexcom) | Same meals rank similarly (Spearman 0.83), and the median Libre/Dexcom ratio is 0.98. A log-linear calibration map made errors **worse** (MAE 62.6 → 72.0): a failed hypothesis (§3.5) |
+
+## 2. Data and rights
+
+Licences and rights are set out in `documentation/metabolic-intelligence-data-rights.md`. Raw data were reused from `research/raw/` and checked against their SHA256SUMS; nothing was downloaded again.
+
+| Dataset | People | Logged meals | Meals per day | Scorable (v1) | Median carbs (g) | Median baseline (mmol/L) | Median iAUC | Sensor | Logged time |
+|---|---|---|---|---|---|---|---|---|---|
+| Duke | 15 (14 with scorable meals) | 705 | 5.8 | 38% (268) | 32.0 | 5.74 | 91.5 | Dexcom G6, 5 min | start of eating |
+| BUT | 58 | 4,218 | 5.4 | 26% (1,116) | 31.2 | 5.70 | 78.1 | Dexcom G7, 5 min | app entry after eating |
+| CGMacros (research-only) | 45 | 1,706 | 3.9 | 72% (1,229) | 50.0 | 6.6 | 132.9 | Dexcom G6 and Libre Pro | meal photograph |
+
+Most unscorable meals in Duke and BUT fail the convention's contamination rules: another meal within the 2-hour window, or a previous meal shortly before. This is a consequence of frequent snacking, not of sensor quality.
+
+## 3. Transfer investigation
+
+### 3.1 Characterisation
+
+- **Sampling:** all three Dexcom series are at 5 minutes. Sampling frequency does not explain the poor transfer between Duke and BUT.
+- **Fibre:** missing entirely in BUT (median-imputed). Recorded for 89% of Duke meals and 99.9% of CGMacros meals.
+- **Onset of the glucose rise after the logged time** (median): Duke 8.0 min, BUT 7.0 min, CGMacros 9.0 min.
+- **Timestamp confidence** (high / low / unverifiable):
+  - Duke: 0.46 / 0.38 / 0.12
+  - BUT: 0.49 / 0.38 / 0.10
+  - CGMacros: 0.60 / 0.31 / 0.06
+
+### 3.2 Carbohydrate sensitivity (pooled within dataset)
+
+| Dataset | iAUC per 10 g carbohydrate [95% CI] | Intercept |
+|---|---|---|
+| Duke | 7.0 [1.4, 14.6] | 76.3 |
+| BUT | 6.1 [4.3, 8.3] | 60.0 |
+| CGMacros | 9.5 [6.1, 14.8] | 132.3 |
+
+CGMacros has a higher response level at any carbohydrate amount. Its participants include people with prediabetes and type 2 diabetes, it has larger meals, and it has a higher baseline. The two commercial datasets agree with each other.
+
+### 3.3 Timestamp-shift sensitivity
+
+This analysis is descriptive. Meal times were shifted by −20 to +20 minutes, and the within-person carbohydrate–response Spearman was recomputed at each shift:
+
+- **Duke:** 0.37 at 0 min, peaking at 0.43 at +10 min.
+- **CGMacros:** 0.33 at 0 min, 0.35 at +10 min.
+- **BUT:** flat at 0.42–0.44 from −20 to +10 min, dropping to 0.24 at +20 min.
+
+The BUT pattern is consistent with its documented logging after eating, so the true meal start is earlier than the logged time. The effects are small. Meal times are never changed automatically; the platform reports a suggested offset for review only.
+
+### 3.4 Transfer and domain adaptation (v1 target)
+
+"Oracle" means predicting every meal with the target dataset's own mean, which a deployed model cannot know. "WP ρ" is the median within-person Spearman. Results are shown for ridge regression; GBM results are in `transfer.json`.
+
+| Direction | Domain AUC | Oracle | Raw | Log target | Importance-weighted | Standardised inputs | Few-shot affine, 3 people | Few-shot affine, 10 people | WP ρ (raw) |
+|---|---|---|---|---|---|---|---|---|---|
+| duke→but | 0.51 | 61.7 | 64.0 | 63.0 | 64.9 | 64.7 | 56.7 | 55.9 | 0.40 |
+| but→duke | 0.52 | 85.7 | 74.4 | 85.8 | 74.1 | 75.1 | 83.9 | n/a | 0.48 |
+| cgmacros→but* | 0.78 | 61.7 | 115.1 | 92.3 | 114.6 | 111.3 | 60.6 | 60.2 | 0.21 |
+| cgmacros→duke* | 0.78 | 85.7 | 112.6 | 133.7 | 122.6 | 109.9 | 87.7 | n/a | 0.20 |
+| duke→cgmacros* | 0.78 | 139.4 | 137.7 | 198.4 | 139.9 | 127.4 | 145.4 | 139.2 | 0.45 |
+| but→cgmacros* | 0.78 | 139.4 | 143.9 | 223.8 | 145.4 | 132.5 | 144.2 | 140.5 | 0.42 |
+
+\* Involves CGMacros: research-only. "n/a": Duke has too few people for 10 calibration people plus a test set.
+
+Findings:
+
+1. **Duke and BUT** cannot be told apart from their inputs (domain AUC 0.51–0.52), yet R² stays between −0.05 and 0.10. Poor transfer here comes from the low predictive content of logged nutrients, not from domain shift. Within-person ranking (ρ 0.40–0.48) survives transfer.
+2. **Few-shot affine recalibration** uses 3 people from the target dataset:
+   - It helped duke→but (64.0 → 56.7, below the oracle).
+   - It **hurt** but→duke (74.4 → 83.9), because Duke's small, heterogeneous group gives unstable calibration.
+3. **For CGMacros sources**, recalibration removes the scale bias (cgmacros→but 115.1 → 60.6) but only reaches the oracle. Ranking stays poor (ρ ≈ 0.2).
+4. **Log target** helped GBM from CGMacros (cgmacros→duke 104.1 → 82.5) but was harmful elsewhere: it is unstable for ridge (R² as low as −173).
+5. **Importance weighting and input standardisation** had small, inconsistent effects. The best single improvement was GBM with importance weighting on duke→but (62.3 → 57.9).
+6. **Harmonised target** (`iauc-h15-premeal30min-positive-linear-maxgap20`, 15-min grid): no material change. For example, duke→but raw ridge was 66.0 vs an oracle of 63.4. This is expected, because Duke and BUT are both 5-minute Dexcom.
+
+**Conclusion.** Domain adaptation cannot create a usable population predictor from these sources. Independent external validation is retained; the prior's manifest records its leave-one-dataset-out results.
+
+### 3.5 Sensor-specific calibration (CGMacros, research-only)
+
+This analysis compares the same meals recorded by Dexcom G6 and by Libre Pro, under the harmonised convention: 1,228 meals from 45 people.
+
+- Spearman across meals: 0.83. Median within-person Kendall τ: 0.70.
+- Median Libre/Dexcom ratio: 0.98.
+- Uncalibrated MAE between sensors: 62.6.
+- A log-linear map, fitted on half the people and tested on the other half over 30 splits, gave MAE 72.0. **This is worse than no calibration: a failed hypothesis.** A monotone map cannot repair within-person ranking disagreement between sensors.
+- Scorable fraction under the harmonised convention: Dexcom 72%, Libre 74%.
+
+**Consequence.** The platform records sensor metadata (`sensor_metadata`, `SENSORS` registry) and keeps learning per person. It applies no cross-sensor conversion. A person who switches sensor type should be treated as needing recalibration; this is a recommendation, not something enforced automatically.
+
+## 4. Individual learning without a population model
+
+### 4.1 Methods (`ml/individual/learners.py`, version `individual-only-v1`)
+
+| Learner | Rule | Minimum own data |
+|---|---|---|
+| `individual-mean-v1` | Person's historical mean; t-interval | 3 |
+| `repeated-meal-v1` | Mean of earlier responses to the same meal key | 2 repeats |
+| `similar-meal-v1` | kNN on scaled macronutrients, distance ≤ 1.0 | 3 |
+| `individual-ridge-v1` | Ridge (penalty 2), at most n/5 features | 10 |
+| `individual-bayes-v1` | Conjugate normal-inverse-gamma regression with documented weakly informative priors (below) | 5 |
+| `sequential-kalman-v1` | Random-walk coefficients, process SD 10 per meal | 5 |
+| `individual-auto-v1` | Picks the learner with the best prequential error on the person's own history; otherwise uses the mean | 3 |
+
+**Priors** (feature scales: carbohydrate 50 g, fat 20 g, protein 20 g, fibre 5 g, baseline deviation 1 mmol/L):
+
+| Term | Prior |
+|---|---|
+| Intercept | N(50, 150²) |
+| Carbohydrate | N(100, 150²) per 50 g |
+| Fat, protein, fibre, baseline | N(0, 75²) |
+| σ² | InvGamma(2, 100²) |
+
+The priors are deliberately wide and are not fitted to any dataset.
+
+**Abstention.** Every learner abstains when it has too few responses. Bayes, Kalman, ridge and auto also abstain when the proposed carbohydrate amount is outside the person's measured range: below the minimum − 15 g, or above the maximum × 1.25 + 15 g.
+
+### 4.2 Design B: prequential learning curves (primary)
+
+Each meal is predicted from the same person's earlier meals only, and results are binned by history size. Columns: "Answered" is the fraction of meals a method did not abstain on; "Cov90" is the coverage of its 90% interval. "Δ own mean" compares with the person's own mean on the same meals. "Δ population" compares with an out-of-fold within-dataset GBM population model; this comparator is an upper bound for a population model, because it was trained on the same dataset.
+
+**Duke** (14 people, 268 meals; licence ODC-By-1.0)
+
+| History | Meals | Method | Answered | MAE | Cov90 | Δ own mean [95% CI] | Δ population [95% CI] |
+|---|---|---|---|---|---|---|---|
+| 3-4 | 28 | individual-mean-v1 | 1.00 | 72.1 | 0.89 | — | 6.0 [−24.4, 33.6] |
+| 3-4 | 28 | similar-meal-v1 | 0.54 | 63.3 | 0.8 | −19.1 [−49.9, 10.2] | 0.1 [−39.8, 35.0] |
+| 3-4 | 28 | individual-auto-v1 | 0.82 | 67.0 | 0.91 | 0.0 [0.0, 0.0] | 4.7 [−30.1, 39.1] |
+| 5-9 | 63 | individual-mean-v1 | 1.00 | 68.4 | 0.9 | — | −13.0 [−28.4, 2.7] |
+| 5-9 | 63 | repeated-meal-v1 | 0.19 | 65.6 | 0.92 | −8.4 [−48.5, 43.4] | −20.5 [−43.3, 1.0] |
+| 5-9 | 63 | similar-meal-v1 | 0.59 | 63.2 | 0.78 | 5.6 [−9.4, 22.7] | −7.2 [−25.9, 13.3] |
+| 5-9 | 63 | individual-bayes-v1 | 0.97 | 58.6 | 0.93 | −5.0 [−17.6, 5.5] | −18.1 [−37.8, 1.5] |
+| 5-9 | 63 | sequential-kalman-v1 | 0.97 | 58.9 | 0.95 | −4.8 [−15.9, 5.5] | −17.9 [−36.9, 2.3] |
+| 5-9 | 63 | individual-auto-v1 | 0.97 | 63.3 | 0.92 | −0.3 [−1.0, 0.0] | −13.4 [−29.4, 2.8] |
+| 10-19 | 103 | individual-mean-v1 | 1.00 | 88.9 | 0.86 | — | 6.2 [−7.0, 18.2] |
+| 10-19 | 103 | repeated-meal-v1 | 0.24 | 75.1 | 0.8 | −47.6 [−69.8, −20.6] | −7.0 [−18.7, 1.1] |
+| 10-19 | 103 | similar-meal-v1 | 0.69 | 79.6 | 0.85 | −16.3 [−30.1, −6.1] | 1.5 [−9.7, 11.4] |
+| 10-19 | 103 | individual-ridge-v1 | 0.96 | 83.1 | 0.88 | −4.4 [−17.2, 4.4] | −0.0 [−12.0, 10.7] |
+| 10-19 | 103 | individual-bayes-v1 | 0.96 | 75.4 | 0.86 | −12.0 [−25.2, −1.4] | −7.7 [−19.0, 1.4] |
+| 10-19 | 103 | sequential-kalman-v1 | 0.96 | 84.5 | 0.84 | −2.9 [−15.2, 5.8] | 1.4 [−11.1, 12.8] |
+| 10-19 | 103 | individual-auto-v1 | 0.96 | 79.4 | 0.87 | −8.0 [−20.4, 2.3] | −3.7 [−15.0, 6.2] |
+| 20-39 | 32 | individual-mean-v1 | 1.00 | 100.8 | 0.91 | — | 0.7 [−16.4, 19.6] |
+| 20-39 | 32 | similar-meal-v1 | 0.66 | 84.6 | 0.9 | −13.9 [−47.4, 24.3] | −17.3 [−65.2, 39.2] |
+| 20-39 | 32 | individual-ridge-v1 | 0.97 | 76.6 | 0.94 | −24.9 [−60.3, 1.9] | −25.4 [−73.8, 15.1] |
+| 20-39 | 32 | individual-bayes-v1 | 0.97 | 67.9 | 0.94 | −33.7 [−79.8, 1.3] | −34.2 [−91.5, 12.6] |
+| 20-39 | 32 | sequential-kalman-v1 | 0.97 | 83.5 | 0.97 | −18.0 [−65.5, 15.7] | −18.5 [−76.7, 31.1] |
+| 20-39 | 32 | individual-auto-v1 | 0.97 | 81.9 | 0.9 | −19.6 [−61.6, 12.8] | −20.1 [−76.9, 27.5] |
+
+**BUT** (58 people, 1116 meals; licence CC-BY-4.0)
+
+| History | Meals | Method | Answered | MAE | Cov90 | Δ own mean [95% CI] | Δ population [95% CI] |
+|---|---|---|---|---|---|---|---|
+| 3-4 | 115 | individual-mean-v1 | 1.00 | 64.5 | 0.89 | — | 15.2 [5.8, 24.6] |
+| 3-4 | 115 | similar-meal-v1 | 0.52 | 60.3 | 0.8 | −3.5 [−13.5, 6.1] | 13.1 [−2.5, 29.8] |
+| 3-4 | 115 | individual-auto-v1 | 0.83 | 62.8 | 0.89 | 0.0 [0.0, 0.0] | 12.6 [1.5, 22.9] |
+| 5-9 | 266 | individual-mean-v1 | 1.00 | 68.4 | 0.9 | — | 14.5 [7.4, 21.4] |
+| 5-9 | 266 | repeated-meal-v1 | 0.06 | 71.2 | 0.82 | 14.8 [−18.1, 67.1] | 30.3 [−9.7, 95.5] |
+| 5-9 | 266 | similar-meal-v1 | 0.73 | 65.9 | 0.87 | −0.9 [−6.4, 4.7] | 14.9 [7.9, 23.4] |
+| 5-9 | 266 | individual-bayes-v1 | 0.91 | 58.7 | 0.91 | −9.2 [−14.3, −5.1] | 6.2 [0.5, 13.1] |
+| 5-9 | 266 | sequential-kalman-v1 | 0.91 | 60.0 | 0.95 | −7.9 [−12.4, −3.8] | 7.5 [1.0, 13.9] |
+| 5-9 | 266 | individual-auto-v1 | 0.91 | 67.5 | 0.91 | −0.4 [−1.4, 0.4] | 15.0 [8.6, 21.2] |
+| 10-19 | 405 | individual-mean-v1 | 1.00 | 62.3 | 0.92 | — | 9.1 [4.5, 14.3] |
+| 10-19 | 405 | repeated-meal-v1 | 0.13 | 53.5 | 0.81 | −1.2 [−14.0, 11.5] | 5.1 [−12.6, 21.8] |
+| 10-19 | 405 | similar-meal-v1 | 0.85 | 60.1 | 0.86 | −1.8 [−8.8, 5.4] | 8.5 [1.1, 18.3] |
+| 10-19 | 405 | individual-ridge-v1 | 0.98 | 59.0 | 0.91 | −2.6 [−7.0, 1.7] | 5.8 [0.2, 11.8] |
+| 10-19 | 405 | individual-bayes-v1 | 0.98 | 53.3 | 0.9 | −8.3 [−13.3, −3.3] | 0.1 [−4.7, 5.9] |
+| 10-19 | 405 | sequential-kalman-v1 | 0.98 | 58.9 | 0.94 | −2.7 [−8.6, 3.0] | 5.6 [−1.2, 13.2] |
+| 10-19 | 405 | individual-auto-v1 | 0.98 | 55.6 | 0.91 | −6.0 [−10.9, −0.9] | 2.4 [−3.0, 8.4] |
+| 20-39 | 105 | individual-mean-v1 | 1.00 | 62.5 | 0.92 | — | 10.4 [−0.5, 25.3] |
+| 20-39 | 105 | similar-meal-v1 | 0.87 | 59.5 | 0.8 | −2.1 [−9.6, 6.2] | 4.9 [−6.9, 24.4] |
+| 20-39 | 105 | individual-ridge-v1 | 0.99 | 55.2 | 0.85 | −7.5 [−18.9, −0.9] | 3.2 [−5.2, 13.6] |
+| 20-39 | 105 | individual-bayes-v1 | 0.99 | 53.3 | 0.85 | −9.4 [−21.6, −2.8] | 1.3 [−7.5, 12.3] |
+| 20-39 | 105 | sequential-kalman-v1 | 0.99 | 57.3 | 0.91 | −5.4 [−10.8, 1.9] | 5.2 [−8.1, 23.9] |
+| 20-39 | 105 | individual-auto-v1 | 0.99 | 50.9 | 0.88 | −11.8 [−18.6, −7.2] | −1.1 [−12.6, 12.4] |
+
+**CGMacros* (research-only)** (45 people, 1229 meals; licence CC-BY-NC-SA-4.0)
+
+| History | Meals | Method | Answered | MAE | Cov90 | Δ own mean [95% CI] | Δ population [95% CI] |
+|---|---|---|---|---|---|---|---|
+| 3-4 | 90 | individual-mean-v1 | 1.00 | 147.7 | 0.84 | — | 30.4 [−2.1, 64.3] |
+| 3-4 | 90 | individual-auto-v1 | 0.83 | 145.5 | 0.84 | 0.0 [0.0, 0.0] | 19.5 [−14.4, 56.0] |
+| 5-9 | 225 | individual-mean-v1 | 1.00 | 150.8 | 0.9 | — | 18.8 [−3.3, 43.0] |
+| 5-9 | 225 | similar-meal-v1 | 0.15 | 155.6 | 0.85 | 9.3 [−24.0, 41.9] | 27.4 [−16.2, 72.1] |
+| 5-9 | 225 | individual-bayes-v1 | 0.92 | 148.2 | 0.81 | −2.3 [−32.0, 31.9] | 12.3 [−19.6, 48.0] |
+| 5-9 | 225 | sequential-kalman-v1 | 0.92 | 137.6 | 0.87 | −13.0 [−22.3, −2.6] | 1.6 [−16.5, 21.8] |
+| 5-9 | 225 | individual-auto-v1 | 0.92 | 150.5 | 0.9 | 0.0 [0.0, 0.0] | 14.6 [−7.6, 36.4] |
+| 10-19 | 442 | individual-mean-v1 | 1.00 | 119.1 | 0.95 | — | 0.4 [−14.6, 15.6] |
+| 10-19 | 442 | repeated-meal-v1 | 0.18 | 109.2 | 0.92 | −32.7 [−75.6, 3.9] | −62.3 [−97.0, −33.8] |
+| 10-19 | 442 | similar-meal-v1 | 0.41 | 113.2 | 0.93 | −3.1 [−21.1, 14.3] | −12.0 [−32.2, 7.8] |
+| 10-19 | 442 | individual-ridge-v1 | 0.99 | 113.4 | 0.95 | −6.1 [−11.1, −1.4] | −5.5 [−19.6, 9.2] |
+| 10-19 | 442 | individual-bayes-v1 | 0.99 | 94.4 | 0.88 | −25.1 [−36.6, −15.5] | −24.6 [−35.5, −13.2] |
+| 10-19 | 442 | sequential-kalman-v1 | 0.99 | 111.9 | 0.95 | −7.6 [−13.5, −1.5] | −7.1 [−20.2, 7.3] |
+| 10-19 | 442 | individual-auto-v1 | 0.99 | 107.8 | 0.91 | −11.7 [−21.6, −2.3] | −11.2 [−25.0, 2.0] |
+| 20-39 | 337 | individual-mean-v1 | 1.00 | 113.9 | 0.96 | — | −7.0 [−20.8, 7.4] |
+| 20-39 | 337 | repeated-meal-v1 | 0.32 | 111.1 | 0.79 | 0.4 [−21.3, 22.5] | −37.6 [−62.7, −12.5] |
+| 20-39 | 337 | similar-meal-v1 | 0.57 | 121.0 | 0.91 | 9.9 [−2.6, 23.4] | −10.7 [−27.9, 5.5] |
+| 20-39 | 337 | individual-ridge-v1 | 0.99 | 97.9 | 0.93 | −16.0 [−28.6, −6.3] | −22.4 [−35.2, −10.0] |
+| 20-39 | 337 | individual-bayes-v1 | 0.99 | 97.4 | 0.89 | −16.4 [−28.7, −6.5] | −22.8 [−35.2, −11.3] |
+| 20-39 | 337 | sequential-kalman-v1 | 0.99 | 110.6 | 0.95 | −3.3 [−9.5, 2.0] | −9.6 [−24.4, 5.0] |
+| 20-39 | 337 | individual-auto-v1 | 0.99 | 99.2 | 0.9 | −14.7 [−24.8, −5.5] | −21.0 [−34.3, −9.4] |
+
+\* CGMacros: research-only (CC BY-NC-SA 4.0). Methods that abstained on every meal in a bin are omitted.
+
+k = 40 and 60, and the 40+ history bins, cannot be evaluated: only 2 BUT participants and no Duke or CGMacros participants have enough meals.
+
+### 4.3 Design A: fixed test set (last 30% of each person's meals)
+
+Each learner is trained on the first k scorable meals. "External prior" is the random-slopes posterior personalised with a prior fitted on the **other** dataset(s), using commercial sources only: Duke→BUT, BUT→Duke, Duke+BUT→CGMacros.
+
+| Dataset | k | People | Own mean | Bayes (Δ own mean [95% CI]) | Auto (Δ) | External prior (Δ; cov90) |
+|---|---|---|---|---|---|---|
+| Duke | 5 | 12 | 94.5 | 81.2 (−8.1 [−18.7, 2.9]) | 89.3 (0.0) | −13.5 [−31.2, 4.0]; 1.00 |
+| Duke | 10 | 11 | 84.2 | 67.8 (−17.1 [−36.2, −3.7]) | 66.7 (−18.1 [−41.6, 1.8]) | −7.9 [−20.1, 5.9]; 1.00 |
+| BUT | 5 | 54 | 69.8 | 66.3 (−1.9 [−7.5, 4.8]) | 68.2 (0.0) | −8.0 [−18.6, −1.2]; 0.89 |
+| BUT | 10 | 46 | 63.8 | 59.7 (−2.8 [−9.0, 3.3]) | 61.2 (−1.3 [−8.3, 6.5]) | −2.0 [−8.4, 4.0]; 0.89 |
+| CGMacros* | 5 | 45 | 119.7 | 135.3 (+12.4 [−7.2, 34.2]) | 122.9 (0.0) | +14.1 [−1.7, 29.5]; 0.61 |
+| CGMacros* | 10 | 44 | 118.3 | 106.7 (−12.6 [−24.7, −0.5]) | 111.3 (−8.0 [−15.7, −2.1]) | +7.6 [−5.8, 21.3]; 0.64 |
+| CGMacros* | 20 | 20 | 107.5 | 93.0 (−15.2 [−34.3, 0.7]) | 95.4 (−12.8 [−33.8, 5.3]) | +1.4 [−6.5, 10.0]; 0.72 |
+
+k = 20 for Duke (1 person) and BUT (3 people), and k = 40 or 60 in every dataset, are not evaluable.
+
+The external prior's answered subset differs from the other methods', so its Δ is paired on its own subset. Its coverage is too high on Duke (1.00, intervals too wide) and too low on CGMacros (0.61–0.72): it does not transfer calibrated uncertainty.
+
+### 4.4 Minimum data and failure conditions
+
+**First history bin in which a method's mean Δ vs own mean is negative with a CI excluding 0:**
+
+| Method | Duke | BUT | CGMacros |
+|---|---|---|---|
+| individual-bayes-v1 | 10–19 | 5–9 | 10–19 |
+| sequential-kalman-v1 | not reached | 5–9 | 5–9 |
+| individual-auto-v1 | not reached | 10–19 | 10–19 |
+| individual-ridge-v1 | not reached | 20–39 | 10–19 |
+| repeated-meal-v1 | 10–19 (answers 24%) | not reached | not reached |
+| similar-meal-v1 | 10–19 | not reached | not reached |
+
+**Per-person benefit of Bayes over own mean** (predictions with at least 10 history meals):
+
+| Dataset | People | Fraction helped | Median gain |
+|---|---|---|---|
+| Duke | 10 | 0.80 | −9.5 |
+| BUT | 44 | 0.77 | −6.7 |
+| CGMacros | 44 | 0.82 | −13.4 |
+
+Gain was larger (more negative) for people with:
+- a larger response SD (ρ −0.33 / −0.33 / −0.46);
+- in Duke and BUT, a stronger carbohydrate–response coupling (ρ −0.66 / −0.34; CGMacros −0.02).
+
+Gain was unrelated to the fraction of low-confidence timestamps (ρ −0.05 to 0.14).
+
+**Failure conditions.** Individual regression does not help, and the auto learner stays with the mean, when:
+- the person's responses vary little;
+- the responses are not driven by logged carbohydrate;
+- the proposed meal is outside the person's measured range (the learner abstains).
+
+**Abstention counts (BUT, all predictions):**
+- Bayes: 231 for fewer than 5 responses, 34 for out of range.
+- Repeated-meal: 969 for a meal not measured before.
+
+**Interval calibration.** Coverage of the nominal 90% intervals was mostly 0.78–0.97. Bayes ranged 0.81–0.94 and Kalman 0.84–0.97. Similar-meal and repeated-meal were sometimes lower (down to 0.78–0.79). On low-noise synthetic data the Bayes intervals are conservative (coverage about 0.99, unit test), because σ² has a wide prior.
+
+**Prior sensitivity** (all prior SDs scaled by ×0.5 / ×1 / ×2):
+
+| Dataset | MAE | Cov90 |
+|---|---|---|
+| Duke | 70.0 / 68.8 / 70.6 | 0.88 / 0.90 / 0.88 |
+| BUT | 53.5 / 54.6 / 56.7 | 0.91 / 0.90 / 0.89 |
+| CGMacros | 103.9 / 106.8 / 112.9 | 0.89 / 0.87 / 0.85 |
+
+Conclusions are robust to the prior scale.
+
+### 4.5 Interpretation
+
+- A person's own data **can** support experimental individual estimates after roughly 10 scorable meals, matching or beating a within-dataset population model and never needing external training data. The gains are modest: about 8–25 iAUC units on mean errors of 53–120.
+- Repeated-meal memory is accurate when it answers but rarely answers in free-living data: 5–32% of meals. Structured repeats in the calibration protocol (§6) are designed to raise this.
+- The population model still beats the person's own mean when history is small (BUT 3–9 meals: own mean +14.5 to +15.2 worse). Individual-only learning is therefore not a reason to discard a validated prior; none is available for commercial use.
+
+## 5. Data quality (`app/glucose/quality.py`, `quality-v1`)
+
+### 5.1 Implemented
+
+- **Timestamp confidence:** high, medium, low or unverifiable, based on rise onset relative to the logged time (expected 0–35 min). It is descriptive only, and any suggested offset is for review.
+- **Contamination flags:**
+  - another meal within 2 hours after;
+  - a previous meal within 2 hours before;
+  - a signal gap over 20 minutes;
+  - hypoglycaemia in the window;
+  - a suspected compression artefact;
+  - an unstable pre-meal trend;
+  - physical activity in the window;
+  - the first sensor day.
+- **Sensor metadata:** model, sampling interval, warm-up, provider mapping.
+- **Measurement-quality policy:** `usable_for_learning` (configurable, with blocking flags).
+- **Repeated-meal reproducibility:** ICC, CV, and reproducible at CV ≤ 35%.
+
+### 5.2 Effect of filtering on learning: a failed hypothesis
+
+The hypothesis was that excluding low timestamp-confidence, compression-artefact and signal-gap meals from the history would improve predictions. It did not:
+
+| Dataset | Unfiltered | Filtered |
+|---|---|---|
+| BUT, Bayes 10–19 | −8.3 [−13.3, −3.3] | −4.5 [−13.1, 6.1] |
+
+Filtering removes roughly a third or more of the history (low-confidence meals alone are 31–38%), and the loss of data appears to outweigh the gain in label quality. Errors on *low-confidence target meals* were not systematically higher for Bayes (BUT 60.0 vs 56.6 on high; CGMacros 103.2 vs 112.7).
+
+The API default is therefore `exclude_low_timestamp_confidence = false`. The strict policy is available as an option (`GET /precision/patients/{id}/response-quality?exclude_low_timestamp_confidence=true`; calibration input field).
+
+### 5.3 Effect of filtering on reproducibility: supported
+
+| Dataset | All repeated meals | Excluding low confidence |
+|---|---|---|
+| Duke | ICC 0.55, median CV 42%, 36% reproducible | ICC 0.53, CV 29%, 56% reproducible |
+| BUT | ICC 0.34, CV 43%, within-SD 66 | ICC 0.46, CV 37%, within-SD 46 |
+| CGMacros* | ICC 0.76, CV 32%, 55% reproducible | ICC 0.78, CV 26%, 64% reproducible |
+
+Timestamp confidence is therefore useful for *assessing* measured responses, such as deciding whether a repeated meal is reproducible, even though it does not help regression.
+
+## 6. Calibration protocol (`ml/individual/protocol.py`, `calibration-protocol-v1`)
+
+The protocol is configurable through `POST /api/v1/precision/calibration-protocols/design`, which is clinician-only.
+
+**Default design:**
+- 14 days, the first a warm-up day;
+- a 50 g carbohydrate reference meal twice;
+- three carbohydrate contrasts (15 / 45 / 75 g) and one mixed-macronutrient contrast;
+- habitual logging with a meal-spacing instruction;
+- at most one structured meal per day.
+
+**Expected information.** These figures are computed from **assumed** scorable fractions, not measured: 0.85 for structured meals, 0.45 for habitual meals with spacing, 0.30 for habitual meals without. They must be replaced with pilot data.
+
+| Design | Median scorable responses | Carb-slope posterior SD |
+|---|---|---|
+| Habitual logging only | 12 | 37.4 |
+| Habitual with spacing | 17 | 30.8 |
+| Default | 23 | 28.3 |
+| Intensive | 26 | 26.1 |
+
+The default reaches the ≥10-response region in which individual learning helped in §4, with one structured meal per day. The intensive design adds little information for its extra burden.
+
+## 7. Commercial experimental prior (`population-prior-duke-but-v1`)
+
+**Training:**
+- Duke + BUT, pooled and not linked: 1,384 meals from 72 people.
+- Model `random-slopes-eb-v1`.
+- The manifest holds licences, attributions, source checksums, the excluded datasets (CGMacros, Shanghai) and validation.
+
+**Leave-one-dataset-out validation:**
+
+| Direction | MAE | Oracle | R² | WP ρ | Out of distribution |
+|---|---|---|---|---|---|
+| duke→but | 64.3 | 61.7 | −0.06 | 0.40 | 1.6% |
+| but→duke | 74.4 | 85.7 | 0.09 | 0.48 | 77% (BUT lacks fibre) |
+
+**Verdict:** weak. Its status is `allowed_uses: ["research"]` and `clinical_use: false`.
+
+**Installation:**
+- Installing is a manual step: `build_commercial_prior.py --install`, which refuses to overwrite an existing prior without `--force`.
+- Without an installed prior, the platform's population pathways keep abstaining as before. The individual-only pathway needs no prior.
+- In staging and production, `_population_state` refuses any prior with an NC licence or a non-commercial source.
+
+## 8. Ledger of negative and failed results (this phase)
+
+1. No commercially usable population prior transfers better than about the target mean (§3.4, §7).
+2. Domain adaptation (importance weighting, standardisation, log target, harmonised target) gave no consistent gain (§3.4).
+3. Few-shot affine recalibration hurt but→duke (§3.4).
+4. The cross-sensor log-linear calibration made errors worse (§3.5).
+5. Timestamp-quality filtering of the learning history did not improve prediction (§5.2).
+6. Repeated-meal memory rarely answers in free-living data (§4.2).
+7. The external prior's intervals were miscalibrated on CGMacros and Duke (§4.3).
+8. Design A at k = 5 showed no Bayes gain on BUT or CGMacros; gains appear from about 10 meals (§4.3).
+9. Shanghai cannot be used (no licence), and no other commercial dataset was found (§2).
+
+## 9. Limitations
+
+- These are retrospective free-living datasets with meal-time uncertainty, and the sample sizes are small: Duke 14 people.
+- Learning curves beyond 40 meals cannot be evaluated.
+- "Same meal" keys are approximations: normalised food names, or identical macronutrients in CGMacros.
+- The calibration protocol's information estimates use assumed scorable fractions.
+- None of this shows clinical benefit. The prospective protocol (`documentation/prospective-validation-protocol.md`) is a draft that requires ethics, regulatory and registry approvals before use.

@@ -15359,6 +15359,168 @@
         }
       }
     },
+    "/api/v1/precision/patients/{patient_id}/response-quality": {
+      "get": {
+        "tags": [
+          "precision nutrition"
+        ],
+        "summary": "Response Quality",
+        "description": "Timestamp confidence, contamination, sensor metadata and reproducibility (descriptive).",
+        "operationId": "response_quality_api_v1_precision_patients__patient_id__response_quality_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patient_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Patient Id"
+            }
+          },
+          {
+            "name": "exclude_low_timestamp_confidence",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Exclude Low Timestamp Confidence"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOutput"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOutput"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOutput"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOutput"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/precision/calibration-protocols/design": {
+      "post": {
+        "tags": [
+          "precision nutrition"
+        ],
+        "summary": "Design Calibration Protocol",
+        "description": "Configurable 14-day calibration protocol and its expected information (no patient data).",
+        "operationId": "design_calibration_protocol_api_v1_precision_calibration_protocols_design_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProtocolDesignInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOutput"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOutput"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOutput"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOutput"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/health/live": {
       "get": {
         "tags": [
@@ -15664,7 +15826,8 @@
             "type": "string",
             "enum": [
               "random-slopes-eb-v1",
-              "ridge-to-population-v1"
+              "ridge-to-population-v1",
+              "individual-only-v1"
             ],
             "title": "Method",
             "default": "random-slopes-eb-v1"
@@ -15674,6 +15837,11 @@
             "maxLength": 500,
             "minLength": 10,
             "title": "Research Reference"
+          },
+          "exclude_low_timestamp_confidence": {
+            "type": "boolean",
+            "title": "Exclude Low Timestamp Confidence",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -18486,6 +18654,92 @@
           "review_reference"
         ],
         "title": "Protocol"
+      },
+      "ProtocolDesignInput": {
+        "properties": {
+          "days": {
+            "type": "integer",
+            "maximum": 28.0,
+            "minimum": 7.0,
+            "title": "Days",
+            "default": 14
+          },
+          "warmup_days": {
+            "type": "integer",
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Warmup Days",
+            "default": 1
+          },
+          "reference_challenge_carb_g": {
+            "type": "number",
+            "maximum": 150.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Reference Challenge Carb G",
+            "default": 50.0
+          },
+          "reference_repeats": {
+            "type": "integer",
+            "maximum": 4.0,
+            "minimum": 0.0,
+            "title": "Reference Repeats",
+            "default": 2
+          },
+          "contrast_carb_g": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Contrast Carb G"
+          },
+          "include_mixed_macronutrient_contrast": {
+            "type": "boolean",
+            "title": "Include Mixed Macronutrient Contrast",
+            "default": true
+          },
+          "habitual_logging": {
+            "type": "boolean",
+            "title": "Habitual Logging",
+            "default": true
+          },
+          "habitual_meals_per_day": {
+            "type": "integer",
+            "maximum": 8.0,
+            "minimum": 0.0,
+            "title": "Habitual Meals Per Day",
+            "default": 3
+          },
+          "spacing_instruction": {
+            "type": "boolean",
+            "title": "Spacing Instruction",
+            "default": true
+          },
+          "max_structured_meals_per_day": {
+            "type": "integer",
+            "maximum": 2.0,
+            "minimum": 1.0,
+            "title": "Max Structured Meals Per Day",
+            "default": 1
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ProtocolDesignInput",
+        "description": "Overrides for the configurable 14-day calibration protocol (calibration-protocol-v1).",
+        "examples": [
+          {
+            "contrast_carb_g": [
+              15,
+              45,
+              75
+            ],
+            "days": 14,
+            "include_mixed_macronutrient_contrast": true,
+            "reference_repeats": 2,
+            "spacing_instruction": true
+          }
+        ]
       },
       "ProtocolInput": {
         "properties": {

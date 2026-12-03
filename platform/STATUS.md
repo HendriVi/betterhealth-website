@@ -1,9 +1,50 @@
-# STATUS — Weizmann-inspired precision-nutrition backend extension (2026-12-03)
+# STATUS — precision-nutrition backend: Weizmann extension + metabolic-intelligence phase (2026-12-03)
 
 Branch `claude/dreamy-galileo-xmbam9`. Source was a ZIP archive whose original Git history is
 not recovered (see `BASELINE.md` for the archive checksum and the baseline test run).
 
-## Done and verified
+## Metabolic-intelligence phase (commercial data and individual learning) — latest
+
+**Implemented (backend only; additive API; no migration needed, head still `436d45658528`)**
+- `app/glucose/quality.py` (quality-v1): timestamp confidence (descriptive, never corrects times),
+  contamination flags, sensor metadata, usability policy, repeated-meal reproducibility.
+- Harmonised response convention `iauc-h15-premeal30min-positive-linear-maxgap20` alongside the
+  unchanged v1 convention.
+- `ml/individual/` (individual-only-v1): mean, repeated-meal, similar-meal, ridge, Bayesian
+  (documented weak priors), sequential Kalman and an auto selector; 90% intervals; abstention when
+  data are too few or the meal is outside the person's measured range.
+- `ml/individual/protocol.py` (calibration-protocol-v1): configurable 14-day protocol with expected
+  information. Its scorable fractions are **assumptions**, to be replaced by pilot data.
+- Endpoints: `GET /precision/patients/{id}/response-quality`,
+  `POST /precision/calibration-protocols/design` (clinician only), and
+  `POST /precision/patients/{id}/calibrations` with `method: individual-only-v1` (research consent
+  plus clinical/research role; outputs stay experimental and clinician-only).
+- `_population_state` now refuses NC-licensed or non-commercial-source priors in staging/production.
+- Commercial experimental prior `research/metabolic-intelligence/artifacts/population-prior-duke-but-v1.json`
+  (Duke ODC-By + BUT CC BY; manifest with licences, checksums, validation). **Not installed**;
+  research-only; validation weak.
+
+**Findings** (`documentation/metabolic-intelligence-results.md`)
+- Duke↔BUT transfer stays at about the target-mean level even though the datasets are
+  indistinguishable in their inputs (domain AUC ≈ 0.51). Domain adaptation gave no consistent gain.
+- `individual-bayes-v1` beats the person's own mean from about 5–9 (BUT) or 10–19 (Duke, CGMacros)
+  scorable meals; 77–82% of people with ≥10 meals benefit. It matches the within-dataset population
+  model on BUT and beats it on CGMacros at 10–39 meals. Gains are modest.
+- Failed hypotheses: timestamp-quality filtering of history (no gain; API default now keeps
+  low-confidence meals), log-linear Libre↔Dexcom calibration (worse), few-shot recalibration
+  but→duke (worse). Filtering did improve repeated-meal reproducibility.
+- Shanghai: the current figshare record states no licence; not used. No other commercially usable
+  CGM + meal dataset was found (`documentation/metabolic-intelligence-data-rights.md`).
+- Prospective validation protocol: `documentation/prospective-validation-protocol.md`, draft only;
+  needs ethics, regulatory, registry and DPIA approvals before any client is enrolled.
+
+**Verification (this phase)**
+- SQLite: 117 passed, 2 skipped. PostgreSQL 16: 118 passed, 1 skipped.
+- ruff, format and mypy are clean. OpenAPI: 157 paths, 21 under `/precision`.
+- HTTP E2E: 45/45 checks on the rebuilt backend-only Compose stack (stack stopped; volume kept).
+- The figures under "Done and verified (Weizmann extension)" below are from the earlier phase.
+
+## Done and verified (Weizmann extension, earlier phase)
 
 **Backend**
 - Router `/api/v1/precision` with 19 OpenAPI paths and request examples.
@@ -57,14 +98,15 @@ not recovered (see `BASELINE.md` for the archive checksum and the baseline test 
 ## Not done / limits (do not overstate)
 
 **Calibration and modelling**
-- No trusted population prior is installed, so experimental calibration abstains by design.
+- No trusted population prior is installed, so population-based experimental calibration abstains
+  by design. The individual-only pathway works without one.
 - CGMacros is CC BY-NC-SA, so no CGMacros-trained artifact may be deployed commercially.
 - No prospective or interventional validation has been done, and nothing shows clinical efficacy.
 - Nothing has regulatory approval or is production-ready.
 
 **Data access**
 - HPP and the Weizmann/DayTwo data were not accessed.
-- Shanghai is blocked by the release/rights guard.
+- Shanghai is blocked by the release/rights guard; its current record states no licence.
 
 **Infrastructure and frontend**
 - The full Compose stack (Redis, object storage, frontend) was not re-verified.
