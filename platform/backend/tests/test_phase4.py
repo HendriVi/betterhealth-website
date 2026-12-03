@@ -428,7 +428,11 @@ def test_diary_corrections_adverse_review_and_evidence_access(setup, timed):
     assert r.status_code == 200 and r.json()["reviewed_by"] == ids["clinician"]
     assert c.get(P + "/product/evidence", headers=h["p"]).status_code == 403
     r = c.get(P + "/product/evidence", headers=h["c"])
-    assert r.status_code == 200 and len(r.json()["items"]) == 67
+    assert r.status_code == 200
+    # The 67 Phase-4 records are preserved; the Weizmann extension appends W* records only.
+    items = r.json()["items"]
+    assert len([i for i in items if i["source_id"].startswith("A")]) == 67
+    assert all(i["source_id"].startswith(("A", "W")) for i in items)
     assert not r.json()["clinical_rules_automatically_activated"]
     responses = {str(i): 0 for i in range(1, 10)}
     responses["9"] = 1

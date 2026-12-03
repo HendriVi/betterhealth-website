@@ -1220,6 +1220,9 @@ def research_report(report: str, user=AUTH):
         "population-models": "population-models.json",
         "personalization": "personalization.json",
         "response-sensitivity": "response-sensitivity.json",
+        "external-validation": "external-validation.json",
+        "food-memory": "food-memory.json",
+        "synthetic-journeys": "synthetic-journeys-validation.json",
     }
     if report not in allowed:
         raise HTTPException(404, "Unknown report")

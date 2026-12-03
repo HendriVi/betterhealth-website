@@ -246,3 +246,22 @@ def test_planner_hard_constraints_and_modes():
     assert b["status"] == "candidate" and b["response_information_used"]
     tight = plan_week(recipes, {**constraints, "protein_min": 500}, "A")
     assert tight["status"] == "infeasible"
+
+
+def test_synthetic_journeys_deterministic_with_ground_truth():
+    from ml.research.journeys import Scenario, generate, measured_meal_table
+
+    a, b = generate(3, seed=11), generate(3, seed=11)
+    assert [j["truth"] for j in a] == [j["truth"] for j in b]
+    assert a[0]["cgm"][:50] == b[0]["cgm"][:50]
+    assert all(j["synthetic"] and len(j["meals"]) == 12 * 7 * 3 for j in a)
+    rows = [r for r in measured_meal_table(a[:1]) if r["status"] == "ok"]
+    assert len(rows) >= 20
+    from scipy.stats import spearmanr
+
+    assert (
+        spearmanr([r["true_iauc"] for r in rows], [r["measured_iauc"] for r in rows]).statistic
+        > 0.9
+    )
+    null = generate(2, seed=11, scenario=Scenario(individual_variation=False))
+    assert null[0]["truth"]["carb_slope"] == null[1]["truth"]["carb_slope"]
