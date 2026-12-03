@@ -355,6 +355,8 @@ The protocol is configurable through `POST /api/v1/precision/calibration-protoco
 
 The default reaches the ≥10-response region in which individual learning helped in §4, with one structured meal per day. The intensive design adds little information for its extra burden.
 
+A lower-burden `recommended` preset (7 logging days, 3 low-fat reference repeats, independent timestamps) was added later; see §15.
+
 ## 7. Commercial experimental prior (`population-prior-duke-but-v1`)
 
 **Training:**
@@ -391,6 +393,8 @@ The default reaches the ≥10-response region in which individual learning helpe
 11. Standardized meals are poorly reproducible within a person (median CV 44%), and one-replicate personal ranking did not beat the population ranking (§10.3–10.4).
 12. The commercial prior has Spearman 0.00 on Hall 2018 (§10.6).
 13. quality-v2 removed false alarms on timed meals but lost the late-logging signal in BUT; neither timestamp rule set dominates (§13).
+14. The minimum useful calibration could not be established beyond 7 days or 40 responses, and not at all prospectively (§14.2).
+15. The lower-burden recommended protocol gives less expected model information than the default (carbohydrate-slope SD 35.8 vs 28.3); it trades information for burden and timestamp quality (§15).
 
 ## 9. Limitations
 
@@ -601,3 +605,92 @@ Source: `research/metabolic-intelligence/reports/quality-v2.json` (`scripts/qual
 - Neither version is validated as a timing detector. Prospective data with independently recorded meal times would be needed.
 
 \* CGMacros: research-only.
+
+## 14. How much data before individual estimates are informative (consolidated, fourth session)
+
+This section brings together §4.4, §10, §11 and §12. It adds no new analysis. "Informative" means that, in retrospective public data, an individual-only learner predicted the person's next responses better than that person's own average. That is a statistical criterion, not a clinical one.
+
+### 14.1 Established thresholds
+
+| Quantity | Threshold | Evidence | Strength |
+|---|---|---|---|
+| Usable (scorable, quality-passing) responses | **≥ 10** | individual-bayes beat own mean from 10–19 responses in Duke, BUT and CGMacros* (§4.4) | Three datasets, retrospective |
+| | 5–9 | Beat own mean in BUT only (§4.4) | One dataset |
+| | < 5 | Learner abstains by design | — |
+| Calibration days of free-living history | **≥ 7** | BUT: 7 days −8.3 [−13.0, −4.3]; 5 days −5.6 [−9.9, −1.6]; 3 days no gain (§11) | One dataset with long enough wear |
+| Scorable fraction of logged meals | habitual 0.30–0.76; structured fasted 0.85 | §11.1 (BUT, Duke, CGMacros*), §10.1 (Hall) | Measured |
+| Projected usable responses in 14 days of habitual logging | BUT 25, Duke 35, CGMacros* 38 | §11.1 | Projection from per-day yield |
+| Repeated measurements of a meal needed for a personal ranking | **> 1** | One replicate ranked meals no better than population means (Hall: lowest-response meal agreement 0.60 vs 0.60) (§10.4) | One dataset, 30 people |
+| Reproducible repeated meal | CV ≤ 35% over ≥ 2 repeats | Design criterion; Hall median CV 44%, only the low-fat meal reliable (ICC 0.84) (§10.3) | Criterion, not validated |
+
+\* CGMacros: research-only.
+
+### 14.2 What could not be established
+
+- **Benefit beyond about 40 responses.** Too few people in public data have more.
+- **14 versus 7 calibration days.** Not separable; Duke has 4 people beyond day 7, and CGMacros wear is about 10 days.
+- **The effect of a meal-spacing instruction** on the scorable fraction. The 0.45 used in protocol planning is an assumption.
+- **A responder profile.** Gains were larger for people with more variable, more carbohydrate-coupled responses (§4.4), but no threshold on these could be fixed in advance.
+- **Prospective accuracy and any clinical benefit.** Every number here is retrospective. The dry run (§12) shows that with 6 test meals per person the planned test has low power for modest effects.
+- **When the threshold is reached but nothing is gained.** People whose responses vary little or are not driven by logged carbohydrate do not benefit (§4.4 failure conditions). Their data are still informative as *observed* responses.
+
+### 14.3 How the platform uses these numbers
+
+`GET /api/v1/precision/patients/{id}/calibration-progress` (`calibration-progress-v1`) reports, for each patient:
+- the current count against each threshold, with its basis (`empirical`, `design requirement`, `convention`);
+- the remaining requirements;
+- the list in §14.2 as `not_established`.
+
+It reports `informative_for_experimental_estimates` only when ≥ 10 usable responses, ≥ 7 calibration days, a carbohydrate range ≥ 30 g and CGM coverage ≥ 70% are all present. Even then, estimates remain experimental and research-only.
+
+## 15. Recommended 14-day calibration (fourth session)
+
+`POST /precision/calibration-protocols/design` with `{"preset": "recommended"}`. The default design (§6) is unchanged.
+
+**Design rationale** (inspired by the original Weizmann approach of standardized meals plus free-living logging, adapted to the public evidence above):
+
+| Element | Recommended | Why |
+|---|---|---|
+| Structured meals | 6 fasted breakfasts, at most one per day | Scorable 85% of the time (§10.1) |
+| Reference meal | Low fat (< 5 g), low fibre (< 3 g), 50 g carbohydrate, **3 repeats** spread over days 2, 8 and 13 | Only the low-fat standardized meal was reproducible (ICC 0.84, §10.3); 3 repeats give 2 reproducibility pairs and show drift |
+| Carbohydrate contrasts | 25 g and 75 g, plus a mixed-macronutrient meal | A wide range is needed to estimate the carbohydrate slope |
+| Habitual logging | **7 days** (days 1–8 including warm-up), not 14 | 7 days carried the measurable gain (§11); a gain from days 8–14 is not established, and halving logging halves the burden |
+| Timestamps | Every structured meal: start confirmed in the app at the first bite **plus a photo**, independent of the meal log; the first reference repeat supervised (clinic or video call) | quality-v1 and quality-v2 both fail to verify timing (§13); independent timestamps are the only way to know |
+
+**Expected information** (from assumed scorable fractions; replace with pilot data):
+
+| Design | Median scorable responses (p10) | Carb-slope posterior SD | Structured meals | Habitual logging days |
+|---|---|---|---|---|
+| Habitual logging only | 12 (8) | 37.4 | 0 | 13 |
+| Default | 23 (19) | 28.3 | 6 | 13 |
+| Recommended | 15 (11) | 35.8 | 6 | 7 |
+| Intensive | 26 (22) | 26.1 | 10 | 13 |
+
+**Trade-off, stated plainly.** The recommended design gives *less* expected model information than the default (slope SD 35.8 vs 28.3), because it halves habitual logging. In exchange it:
+- still reaches ≥ 10 scorable responses for 90% of simulated patients;
+- adds a third reference repeat, so reproducibility is measured, not assumed;
+- produces responses with independently verified meal times.
+
+It is recommended where recording burden limits adherence. Where clients log reliably, the default extracts more information. Which is better in practice is a question for the pilot (protocol v0.2, secondary objective).
+
+## 16. Evidence classes and planning without predictions (fourth session)
+
+`app/precision/evidence.py` (`evidence-classes-v1`) labels every response statement:
+
+| Class | Tier | Definition | Use |
+|---|---|---|---|
+| `observed_reliable` | observed | Identical meal, ≥ 2 scored repeats, CV ≤ 35% | Mode B planning by default |
+| `observed_variable` | observed | Identical meal, ≥ 2 repeats, CV > 35% or undefined | Shown as a range; planning only on opt-in |
+| `observed_single` | observed | One scored measurement | Shown; never used for planning (§10.4) |
+| `estimated_from_own_comparable_meals` | estimated | The patient's own related meals; no model | Context only |
+| `experimental_prediction` | experimental | Fitted individual model | Research only; mode C `research_draft` |
+| `no_individual_evidence` | none | — | Conventional guidance |
+
+**Changes** (additive; existing fields keep their meaning):
+
+- **Prospective meal comparisons** add `evidence_class` (the most direct class) and `evidence_classes_present` per alternative.
+- **Weekly plans** add `evidence_class` per meal and `response_evidence_by_recipe` per plan.
+- **Mode B** now admits only `observed_reliable` responses by default. Before, any whole-recipe response measured at least twice was admitted. `include_variable_observed_responses: true` restores admission of variable responses.
+- **Mode C** uses a reliable observed response of the identical recipe where the experimental model abstains. Before, such recipes carried no response information. Mode C plans stay non-approvable.
+
+Mode B needs no calibration fit and no model. A tested scenario confirms that plans use reliable observed responses when no prediction is available.

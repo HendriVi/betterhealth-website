@@ -3,7 +3,46 @@
 Branch `claude/dreamy-galileo-xmbam9`. Source was a ZIP archive whose original Git history is
 not recovered (see `BASELINE.md` for the archive checksum and the baseline test run).
 
-## Third session (2026-12-03): resumed after a second time limit — latest
+## Fourth session (2026-12-03): individual learning, calibration and readiness — latest
+
+quality-v1 is still the default, and all negative findings are kept. Clinical activation stays
+disabled. Readiness assessment: `documentation/backend-readiness-assessment.md`.
+
+**Added**
+- **Minimum data** (results §14). Individual estimates were informative from ≥ 10 usable
+  responses and ≥ 7 calibration days, retrospectively. Not established: more than about 40
+  responses, 14 versus 7 days, the spacing-instruction effect, and anything prospective.
+- **Recommended 14-day calibration preset** (results §15):
+  - 3 low-fat reference repeats (days 2, 8, 13);
+  - 25 g and 75 g contrasts and a mixed meal;
+  - 7 logging days;
+  - independent start-of-meal timestamps, with the first reference supervised.
+
+  It gives less model information than the default (slope SD 35.8 vs 28.3) for half the logging
+  burden. The default is unchanged.
+- **`GET /precision/patients/{id}/calibration-progress`** (`calibration-progress-v1`): data
+  completeness, repeated meals, measurement quality and remaining requirements, each with its
+  evidence basis.
+- **Evidence classes** (`app/precision/evidence.py`, results §16): observed reliable, variable or
+  single; estimated; experimental prediction. They label prospective-meal alternatives and plan
+  meals.
+- **Planning changes:**
+  - Mode B uses only reliable observed responses by default (`include_variable_observed_responses`
+    to widen).
+  - Mode C falls back to reliable observed responses where the model abstains.
+- **Prospective protocol draft v0.2:**
+  - ≥ 12 test meals per participant;
+  - independent timestamps and a timestamp-rule validation objective;
+  - optional randomisation of the calibration preset.
+
+  The start-of-meal confirmation endpoint it needs is **not implemented**.
+
+**Verification (fourth session)**
+- SQLite: 126 passed, 2 skipped. PostgreSQL 16: 127 passed, 1 skipped.
+- ruff, format and mypy are clean. OpenAPI: 159 paths, 23 under `/precision`.
+- HTTP E2E: 50/50 on the rebuilt image against the preserved database.
+
+## Third session (2026-12-03): resumed after a second time limit
 
 **Environment check:** the Docker daemon was restarted and the volume is intact (Alembic
 `436d45658528`). The source equals `origin` with a clean tree, and the prior's checksum matches.

@@ -42,6 +42,11 @@
 - **Data quality:** timestamp confidence is descriptive; never shift meal times automatically.
   Low-confidence meals stay in learning by default (filtering did not help; see results §5).
   quality-v1 is the default; quality-v2 is opt-in on `/response-quality` only (results §13).
+- **Evidence classes** (`app/precision/evidence.py`): label every response statement. Mode B
+  plans use only `observed_reliable` unless explicitly widened; never present an estimate or
+  prediction as observed.
+- **Clinical activation** stays disabled until the prospective study and approvals
+  (`documentation/backend-readiness-assessment.md` §5).
 - **Data:** do not delete data volumes, `research/raw/` or model artifacts without authorization.
 
 ## Current state

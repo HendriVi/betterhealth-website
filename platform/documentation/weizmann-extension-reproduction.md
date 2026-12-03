@@ -68,7 +68,7 @@ curl -s http://127.0.0.1:3000/health/ready              # {"status":"ready",...}
 # Synthetic admin; development databases only.
 uv run python scripts/weizmann_e2e.py --print-bootstrap-sql | \
   docker compose -f docker-compose.backend.yml exec -T db psql -q -U betterhealth -d betterhealth
-NO_PROXY=127.0.0.1,localhost uv run python scripts/weizmann_e2e.py   # 45/45 checks
+NO_PROXY=127.0.0.1,localhost uv run python scripts/weizmann_e2e.py   # 50/50 checks
 docker compose -f docker-compose.backend.yml stop        # keeps the named volume
 ```
 
@@ -96,10 +96,10 @@ examples in `documentation/openapi.json`). Regenerate the OpenAPI document and E
 | `GET /patients/{id}/responses?convention=` | Measured responses, groups, ICC |
 | `GET .../responses/{meal}/sensitivity` | Clinician only |
 | `POST /patients/{id}/comparable-meals` | Comparable-meal retrieval |
-| `POST /patients/{id}/prospective-meals` | Never records a meal; statuses: measured / comparable / experimental / insufficient / out-of-distribution / abstained |
+| `POST /patients/{id}/prospective-meals` | Never records a meal; statuses: measured / comparable / experimental / insufficient / out-of-distribution / abstained; `evidence_class` per alternative (results §16) |
 | `GET /patients/{id}/nutrient-targets` | Conventional; needs clinician confirmation |
 | `POST /recipes/{id}/profile` | Recipe slot and preparation metadata |
-| `POST /patients/{id}/plans/weekly` | Modes A/B/C; mode C is a non-approvable `research_draft` |
+| `POST /patients/{id}/plans/weekly` | Modes A/B/C; mode C is a non-approvable `research_draft`. Each meal has an `evidence_class`; mode B admits only `observed_reliable` responses unless `include_variable_observed_responses` is true; mode C falls back to reliable observed responses where the model abstains (results §16) |
 | `GET /plans/{id}/explanation` | Plan rationale and constraints |
 | `POST/GET /patients/{id}/calibrations` | Research consent and clinical/research role required |
 | `GET /patients/{id}/model-uncertainty` | Uncertainty of the experimental calibration |
@@ -109,7 +109,8 @@ examples in `documentation/openapi.json`). Regenerate the OpenAPI document and E
 | `GET /research/{report}` | Read-only aggregate reports |
 | `GET /patients/{id}/response-quality` | quality-v1 per meal: timestamp confidence, contamination flags, usability, reproducibility. Descriptive; normal patient access and consent rules; `exclude_low_timestamp_confidence` defaults to false; `quality_version` = `quality-v1` (default) or `quality-v2` (opt-in) |
 | `GET /patients/{id}/prospective-evaluation?split_at=` | Pre-specified Primary-2 evaluation of one participant (history before, test after the split). Research consent plus clinical/research role; research-only |
-| `POST /calibration-protocols/design` | Clinician only. calibration-protocol-v1 schedule, expected information (assumed scorable fractions) and alternatives; 422 when infeasible |
+| `POST /calibration-protocols/design` | Clinician only. calibration-protocol-v1 schedule, expected information (assumed scorable fractions) and alternatives; 422 when infeasible. `preset`: `default` (unchanged) or `recommended` (3 low-fat reference repeats, 7 logging days, independent timestamps; results §15) |
+| `GET /patients/{id}/calibration-progress?days=14` | `calibration-progress-v1`: completeness by day, repeated meals with evidence classes, measurement quality, remaining requirements with their basis, and what is not established (results §14). Descriptive; normal patient access |
 | `POST /patients/{id}/calibrations` with `method: individual-only-v1` | Learns only from the patient's own measured responses; no population prior. Abstains below 3 usable responses; estimates carry 90% intervals or abstain |
 
 Plan approval stays on the existing `POST /api/v1/nutrition/plans/{id}/approve`, which accepts only
@@ -132,4 +133,16 @@ uv run python scripts/quality_v2_evaluate.py            # ~25 s -> reports/quali
 
 If the Docker daemon is not running in a fresh container, start it with `dockerd > /tmp/dockerd.log 2>&1 &` before building.
 
-Results: `documentation/metabolic-intelligence-results.md`. Rights: `documentation/metabolic-intelligence-data-rights.md`. Prospective protocol (draft, unapproved): `documentation/prospective-validation-protocol.md`.
+### 7.1 Resuming after an environment time limit
+
+The Docker daemon runs as a background process and is stopped when the session's time limit is reached. To resume:
+
+1. Start the daemon: `dockerd > /tmp/dockerd.log 2>&1 &`, then wait until `docker info` answers.
+2. Check that the database volume still exists: `docker volume ls | grep backend-postgres-data`. Never pass `-v` to `down`.
+3. Start the stack: `docker compose -f docker-compose.backend.yml up -d --no-build`, then `curl -s http://127.0.0.1:3000/health/ready`. It should report `"clinical_activation": false`.
+4. Rebuild the image only after backend code changes (section 5), then run the E2E script.
+5. Research reports in `research/metabolic-intelligence/reports/` are committed; re-run a script only when its inputs or code change.
+
+The fourth-session work (calibration progress, evidence classes, recommended preset, protocol v0.2) adds no script and no migration. Its tests are part of `uv run pytest -q`.
+
+Readiness: `documentation/backend-readiness-assessment.md`. Results: `documentation/metabolic-intelligence-results.md`. Rights: `documentation/metabolic-intelligence-data-rights.md`. Prospective protocol (draft, unapproved): `documentation/prospective-validation-protocol.md`.

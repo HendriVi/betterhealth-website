@@ -1,6 +1,6 @@
-# BetterHealth prospective validation protocol: individual metabolic learning (draft v0.1)
+# BetterHealth prospective validation protocol: individual metabolic learning (draft v0.2)
 
-**Status:** draft v0.1 (power caveat added 2026-12-03) for scientific, clinical, ethics and regulatory review. Nothing here has been approved, registered or started, and the protocol must not be used with clients until it has been. It was written by the engineering and science team and needs review by qualified clinicians, a biostatistician and the responsible ethics committee.
+**Status:** draft v0.2 (2026-12-03; changes from v0.1 are listed in §11) for scientific, clinical, ethics and regulatory review. Nothing here has been approved, registered or started, and the protocol must not be used with clients until it has been. It was written by the engineering and science team and needs review by qualified clinicians, a biostatistician and the responsible ethics committee.
 
 ## 1. Rationale
 
@@ -15,8 +15,10 @@ It does **not** assume that better glucose regulation improves mental health. Me
 | Type | Objective |
 |---|---|
 | Primary 1 (feasibility) | Recruitment and retention; the share of participants who reach ≥10 scorable responses during the 14-day calibration |
-| Primary 2 (prediction) | Prospective accuracy of `individual-only-v1` learners against the participant's own mean, on CGM meals measured in weeks 11–12 that were not used for fitting |
-| Secondary | Interval calibration (90% coverage); abstention rate; reproducibility of the repeated reference meal; protocol burden |
+| Primary 2 (prediction) | Prospective accuracy of `individual-only-v1` learners against the participant's own mean, on ≥ 12 scorable CGM meals per participant measured in weeks 11–12 and not used for fitting |
+| Secondary | Interval calibration (90% coverage); abstention rate; reproducibility of the low-fat reference meal (3 calibration repeats + 2 test repeats); protocol burden |
+| Secondary (data quality) | Accuracy of logged meal times and of the timestamp-confidence rules (quality-v1, quality-v2) against independently recorded start times of structured meals |
+| Secondary (calibration design) | Usable responses, burden and adherence under the `recommended` versus the `default` calibration preset (separate 1:1 randomisation, see §3) |
 | Exploratory | Between-strategy differences in metabolic, psychological and functional outcomes (estimates with intervals, no efficacy claims) |
 
 ## 3. Design
@@ -26,16 +28,17 @@ It does **not** assume that better glucose regulation improves mental health. Me
 - **Sample size:** 30–50 consenting BetterHealth clients, allocated 1:1:1.
 - **Randomisation:** computer-generated, permuted blocks of 3 or 6, stratified by HbA1c (<5.7% vs 5.7–6.4%).
 - **Concealment:** central allocation. Arm is revealed only after calibration is complete.
+- **Calibration-design randomisation** (secondary, independent of arm): 1:1 to the `recommended` or `default` calibration preset at enrolment. It answers the open question in results §15 (information versus burden). Reviewers may drop it in favour of `recommended` for all; the primary analysis does not depend on it.
 
 ### Timeline (all arms)
 
 | Weeks | Activity |
 |---|---|
 | −2 to 0 | Screening, consent (including research consent in the platform), baseline laboratory tests and questionnaires, allergen, intolerance and medication review |
-| 1–2 | Calibration: CGM sensor 1 and the configurable 14-day protocol (`POST /api/v1/precision/calibration-protocols/design`, default design: 2 reference repeats, 3 carbohydrate contrasts, 1 mixed-macronutrient contrast, habitual logging with a spacing instruction) |
+| 1–2 | Calibration: CGM sensor 1 and the 14-day protocol (`POST /api/v1/precision/calibration-protocols/design`). `recommended` preset: 3 low-fat reference repeats (days 2, 8, 13), 25 g and 75 g carbohydrate contrasts, 1 mixed-macronutrient contrast, 7 days of habitual logging. `default` preset: 2 reference repeats, 3 contrasts, 1 mixed contrast, 13 logging days. Progress is followed with `GET /precision/patients/{id}/calibration-progress` |
 | 3 | Randomisation and start of the arm's plan; the plan is clinician-approved (exact version) before the patient sees it |
 | 3–10 | Intervention; fortnightly dietitian contact (same contact time in all arms) |
-| 11–12 | CGM sensor 2: habitual logging plus 2 repeats of the reference meal (prospective test meals) |
+| 11–12 | CGM sensor 2 (prospective test meals): 2 repeats of the low-fat reference meal, 4 structured carbohydrate-varying meals (25, 50, 75 g and a mixed meal), all independently timestamped, plus 7 days of habitual logging. Target: ≥ 12 scorable test meals per participant |
 | 12 | Outcome assessment (laboratory tests, questionnaires) |
 | 24 | Optional follow-up questionnaires and laboratory tests |
 
@@ -44,7 +47,7 @@ It does **not** assume that better glucose regulation improves mental health. Me
 | Arm | Plan basis | What the clinician sees |
 |---|---|---|
 | A: conventional | Planner mode A: conventional targets and guideline constraints | Calibration CGM is recorded but not used for planning |
-| B: measured-response personalisation | Planner mode B: the participant's own measured responses and repeated-meal memory only; no predictions | Measured responses, data-quality report |
+| B: measured-response personalisation | Planner mode B: the participant's own reliable observed responses only (identical meal, ≥ 2 repeats, CV ≤ 35%; evidence class `observed_reliable`); no predictions | Measured responses with evidence classes, data-quality report |
 | C: experimental predictive personalisation | Clinician-authored plan (mode A or B, approved as usual), informed by experimental `individual-only-v1` estimates as research decision support | Experimental estimates with 90% intervals and abstentions, shown to the clinician only |
 
 The platform's release restrictions are unchanged in all arms:
@@ -80,6 +83,17 @@ The platform's release restrictions are unchanged in all arms:
 | Eating behaviour and safety | SCOFF (weeks 0 and 12), TFEQ-R18, adverse events, symptomatic hypoglycaemia |
 | Process | Logged meals; scorable responses; timestamp-confidence distribution (`/response-quality`); protocol burden questionnaire; adherence |
 
+### Independent meal timestamps
+
+Logged meal times are unreliable (results §5, §13), and no rule derived from the glucose curve can verify them. For every structured meal (calibration and weeks 11–12):
+
+1. The participant confirms the **first bite** in the app at that moment. The server records its own receipt time; this, not the meal log, is the reference start time.
+2. The participant takes a photo of the meal before eating. The photo's capture time is stored as a second, independent timestamp.
+3. The first reference repeat of the calibration is **supervised** (clinic visit or video call), and the observer records the start time.
+4. Discrepancies over 10 min between the confirmation and the photo time are flagged for review. Meal times are never changed automatically.
+
+Habitual meals are logged as usual (photo, time of first bite, portion). Their timestamps are not independently verified, and analyses state this.
+
 ## 6. Endpoints and prespecified analysis
 
 ### Primary 1: feasibility
@@ -89,7 +103,7 @@ Reported as proportions with Wilson 95% intervals:
 
 ### Primary 2: prospective prediction
 1. For each participant, fit `individual-bayes-v1` (documented priors, unchanged) on all usable responses from weeks 1–10.
-2. Predict each scorable meal from weeks 11–12. Prediction is sequential: earlier test meals may update the model, following `own_track_record`.
+2. Predict each scorable meal from weeks 11–12. Prediction is sequential: earlier test meals may update the model, following `own_track_record`. Participants with fewer than 6 scorable test meals are reported but are not evaluable for the sign test.
 3. For each participant, compute their mean (|error of the learner| − |error of their own mean|).
 4. Hypothesis: more than 50% of participants benefit, tested with an exact one-sided sign test at α = 0.05.
 5. Also report the mean per-participant difference with a participant-bootstrap 95% CI, interval coverage and the abstention rate.
@@ -119,8 +133,16 @@ The analysis code is fixed in `ml/individual/prospective_analysis.py` (`prospect
   - Multiple imputation under missing-at-random for questionnaires and laboratory values.
   - CGM meals are never imputed.
 - **Sensitivity analyses:**
+  - Test set restricted to independently timestamped structured meals.
   - Excluding low timestamp-confidence meals.
   - Using the harmonised convention if sensors differ.
+
+### Timestamp-rule validation (secondary)
+For each structured meal, the logged time is compared with the independent start time. Report:
+- the distribution of logging error (minutes);
+- sensitivity and specificity of a "low" timestamp-confidence rating, under quality-v1 and quality-v2, for a logging error over 15 min, with Wilson 95% intervals.
+
+Neither rule set is assumed valid; this is the first test of either against a known start time.
 
 ### Prespecified decision rules
 These decide product use after the study:
@@ -156,11 +178,25 @@ These decide product use after the study:
 
 | Need | Endpoint or module |
 |---|---|
-| Calibration schedule and expected information | `POST /api/v1/precision/calibration-protocols/design` |
+| Calibration schedule and expected information | `POST /api/v1/precision/calibration-protocols/design` (`preset`: `default` or `recommended`) |
+| Calibration progress: completeness, repeated meals, quality, remaining requirements | `GET /api/v1/precision/patients/{id}/calibration-progress` |
 | Standardised reference and contrast meals | `/api/v1/precision/challenge-protocols`, `/patients/{id}/challenges` |
 | Data quality per meal | `GET /api/v1/precision/patients/{id}/response-quality` |
 | Individual-only learner fit and own track record | `POST /api/v1/precision/patients/{id}/calibrations` with `method: individual-only-v1` |
 | Experimental estimates (clinician, research consent) | `POST /api/v1/precision/patients/{id}/prospective-meals` with `mode: experimental` |
-| Plans and approval | `/precision/patients/{id}/plans/weekly` (modes A, B), `/nutrition/plans/{id}/approve` |
+| Plans and approval | `/precision/patients/{id}/plans/weekly` (modes A, B; meals labelled with evidence classes), `/nutrition/plans/{id}/approve` |
 | Pre-specified per-participant Primary-2 evaluation | `GET /api/v1/precision/patients/{id}/prospective-evaluation?split_at=` (research consent plus clinical/research role); aggregate with `ml/individual/prospective_analysis.primary2` |
 | Outcomes, questionnaires, progress | Existing assessment, laboratory and `/precision/patients/{id}/progress` and `/report` endpoints |
+
+**Not yet implemented** (needed before the study):
+- A dedicated start-of-meal confirmation with server receipt time and photo capture time. Today, `/challenges/{id}/record` links a logged meal whose time is supplied by the client.
+- Questionnaire scheduling and reminders.
+
+## 11. Changes from v0.1
+
+- Calibration: `recommended` preset (3 low-fat reference repeats, 7 logging days, independent timestamps) and an optional 1:1 randomisation against the `default` preset.
+- Weeks 11–12: ≥ 12 scorable test meals per participant, including 4 carbohydrate-varying structured meals, following the dry-run power analysis (results §12).
+- Independent timestamps for every structured meal, with a supervised first reference repeat.
+- New secondary objective: validation of logged meal times and timestamp-confidence rules against independent start times.
+- Arm B restricted to reliable observed responses (evidence class `observed_reliable`).
+- Participants with fewer than 6 scorable test meals are not evaluable for Primary 2.

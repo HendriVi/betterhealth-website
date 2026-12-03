@@ -1,15 +1,16 @@
 # NEXT STEPS
 
 1. **Prospective pilot.** Obtain ethics approval, a medical-device/regulatory assessment, registry
-   entry and a DPIA for `documentation/prospective-validation-protocol.md` (draft v0.1), and have it
-   reviewed by clinicians and a biostatistician. Nothing may start before then.
+   entry and a DPIA for `documentation/prospective-validation-protocol.md` (draft v0.2), and have it
+   reviewed by clinicians and a biostatistician. Nothing may start before then. See
+   `documentation/backend-readiness-assessment.md` for the full list of external dependencies.
 2. **Replace the remaining protocol assumption with data.** The structured (0.85, Hall 2018) and
    habitual-without-spacing (0.30, BUT) fractions are now measured. The spacing-instruction value
    (0.45) remains an assumption; take it from pilot data (`ASSUMPTION_BASIS` in
    `ml/individual/protocol.py`).
-   - Reviewers should also decide on ≥12 test meals in weeks 11–12. The dry run shows power is
-     low for modest individual effects (results §12).
-   - Prefer a low-fat, high-carbohydrate reference meal (Hall 2018: ICC 0.84 vs 0.33–0.35).
+   - v0.2 adopts ≥12 test meals and a low-fat reference meal; reviewers should confirm both.
+   - Decide whether to keep the optional randomisation of the `recommended` versus `default`
+     calibration preset (results §15: information versus burden).
 3. **Population prior decision.** `population-prior-duke-but-v1` is commercially licensable but
    validates weakly; keep it uninstalled unless a research comparison needs it
    (`build_commercial_prior.py --install`). The better route is the organisation's own consented
@@ -18,9 +19,10 @@
    (not evaluable in public data), and check interval calibration prospectively before any
    clinician-facing use.
 5. **Timestamp quality.** quality-v2 (opt-in) and v1 trade specificity against late-logging
-   sensitivity, and neither dominates (results §13). Collect independently recorded meal times
-   in the pilot (for example supervised challenges) to validate either rule set before relying on
-   it. Keep v1 as the default until then.
+   sensitivity, and neither dominates (results §13). Keep v1 as the default. Before the pilot,
+   implement the start-of-meal confirmation that protocol v0.2 needs (server receipt time plus
+   photo capture time, linked to the challenge); this is the one backend feature the protocol
+   still lacks. Then validate both rule sets against those timestamps.
 6. **Sensor switching.** Decide a policy for patients who change sensor type (recalibration is
    recommended; cross-sensor conversion failed).
 7. **Literature still owed.** Full text of Ben-Yacov 2021, Howard 2020 and Wolever 2025; a complete
@@ -32,3 +34,5 @@
    Automatic planning stays blocked until that is done.
 11. **Full stack:** re-verify the full Compose stack (Redis, object storage, frontend) against the
     new API. Add frontend views only if clinicians request them.
+12. **Planning thresholds.** The reliability criterion for observed responses (CV ≤ 35%) is a
+    design choice. Re-examine it with pilot reference-meal repeats before changing it.
