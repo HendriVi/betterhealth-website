@@ -1409,12 +1409,16 @@ def design_calibration_protocol(body: ProtocolDesignInput, user=AUTH):
     from ml.individual import protocol
 
     clinician(user)
-    config = body.model_dump()
+    explicit = body.model_dump(exclude_unset=True)
+    preset = explicit.pop("preset", "default")
+    # Preset first, then any field the clinician set explicitly.
+    config = {**protocol.PRESETS[preset], **explicit}
     try:
         plan = protocol.schedule(config)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     return {
+        "preset": preset,
         "schedule": plan,
         "expected_information": protocol.expected_information(config),
         "alternatives": protocol.compare(config),

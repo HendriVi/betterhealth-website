@@ -217,6 +217,27 @@ def test_protocol_designer():
         protocol.schedule({"days": 7, "contrast_carb_g": list(range(10, 100, 10))})
 
 
+def test_protocol_recommended_preset():
+    plan = protocol.schedule(protocol.PRESETS["recommended"])
+    assert plan["structured_meals"] == 6
+    ref_days = [
+        d["day"]
+        for d in plan["days"]
+        for s in d["structured"]
+        if s["kind"] == "reference_challenge"
+    ]
+    assert len(ref_days) == 3 and ref_days[0] <= 3 and ref_days[-1] >= 12
+    assert min(b - a for a, b in zip(ref_days, ref_days[1:])) >= 4  # spread, not clustered
+    habitual = [d["day"] for d in plan["days"] if "habitual" in d]
+    assert habitual == list(range(1, 9))  # warm-up day + 7 logging days
+    structured = [s for d in plan["days"] for s in d["structured"]]
+    assert all("timestamp_capture" in s for s in structured)
+    supervised = [s for s in structured if s["timestamp_capture"].startswith("supervised")]
+    assert len(supervised) == 1 and supervised[0]["repeat"] == 1
+    info = protocol.expected_information(protocol.PRESETS["recommended"])
+    assert info["expected_scorable_responses"]["median"] >= 10
+
+
 def test_dataset_rights_registry():
     from ml.research.cohort_series import LICENSES
 

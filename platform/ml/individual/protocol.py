@@ -48,7 +48,9 @@ DEFAULTS: dict[str, Any] = {
     "include_mixed_macronutrient_contrast": True,
     "habitual_logging": True,
     "habitual_meals_per_day": 3,
+    "habitual_logging_days": None,  # None = every day after warm-up
     "spacing_instruction": True,
+    "supervised_reference_repeats": 1,
     "max_structured_meals_per_day": 1,
     "expected_scorable_fraction": {
         "structured_after_overnight_fast": 0.85,
@@ -124,15 +126,14 @@ def schedule(config: dict | None = None) -> dict:
     order = sorted(
         structured, key=lambda m: (m["kind"] != "reference_challenge", m.get("repeat", 0))
     )
-    picks = np.linspace(0, len(usable_days) - 1, len(order)).round().astype(int)
     refs = [m for m in order if m["kind"] == "reference_challenge"]
     rest = [m for m in order if m["kind"] != "reference_challenge"]
     slots: list[dict] = []
-    ref_days = (
-        [usable_days[0], usable_days[-1]]
-        if len(refs) == 2
-        else [usable_days[int(i)] for i in picks[: len(refs)]]
-    )
+    # Reference repeats spread over the whole period (first and last usable day for 2 repeats).
+    ref_days = [
+        usable_days[int(i)]
+        for i in np.linspace(0, len(usable_days) - 1, len(refs)).round().astype(int)
+    ]
     free_days = [d for d in usable_days if d not in ref_days]
     rest_days = (
         [
@@ -157,14 +158,30 @@ def schedule(config: dict | None = None) -> dict:
             entry["note"] = "Sensor removal; data upload and review"
         for s in entry["structured"]:
             s["timing"] = "breakfast after >= 8 h overnight fast"
+            if s["kind"] == "reference_challenge":
+                s["composition"] = "low fat (< 5 g) and low fibre (< 3 g); same food each repeat"
+                s["timestamp_capture"] = (
+                    "supervised start (in clinic or video call) plus app confirmation"
+                    if s.get("repeat", 0) <= c["supervised_reference_repeats"]
+                    else "app start-of-meal confirmation plus photo (independent of the meal log)"
+                )
+            else:
+                s["timestamp_capture"] = (
+                    "app start-of-meal confirmation plus photo (independent of the meal log)"
+                )
             s["conditions"] = [
-                "record the time of the first bite",
+                "confirm the time of the first bite in the app at that moment",
                 "finish within 15 min",
                 "no other food or caloric drink for 2 h",
                 "no planned exercise from 30 min before to 2 h after",
                 "skip and reschedule if unwell, hypoglycaemic or after unusual night",
             ]
-        if c["habitual_logging"]:
+        last_habitual_day = (
+            c["days"]
+            if c["habitual_logging_days"] is None
+            else c["warmup_days"] + c["habitual_logging_days"]
+        )
+        if c["habitual_logging"] and day <= last_habitual_day:
             entry["habitual"] = {
                 "log": "photo + time of first bite + portion",
                 "spacing": "where comfortable, leave >= 2 h between eating occasions"
@@ -186,7 +203,11 @@ def expected_information(config: dict | None = None, draws: int = 400, seed: int
         if c["spacing_instruction"]
         else f["habitual_without_spacing_instruction"]
     )
-    n_hab_days = max(0, c["days"] - 1)
+    n_hab_days = (
+        max(0, c["days"] - 1)
+        if c["habitual_logging_days"] is None
+        else min(c["habitual_logging_days"], max(0, c["days"] - 1))
+    )
     s0sq = PRIORS["sigma2_b0"] / (PRIORS["sigma2_a0"] - 1)
     V0 = np.diag([PRIORS["intercept"][1] ** 2, PRIORS["carbohydrate"][1] ** 2]) / s0sq
     sd_slope, sd_int, n_scored, pairs = [], [], [], []
@@ -254,6 +275,24 @@ CANDIDATES = {
     "default": {},
     "intensive": {"reference_repeats": 3, "contrast_carb_g": [15.0, 30.0, 45.0, 60.0, 75.0, 90.0]},
 }
+
+# Recommended practical design (inspired by the Weizmann approach of repeated standardized
+# breakfasts plus free-living logging; adapted to the evidence in
+# documentation/metabolic-intelligence-results.md sections 10-12):
+#  * 3 repeats of a low-fat, low-fibre 50 g reference (only such a meal was reproducible, Hall 2018),
+#    one of them with a supervised start: independent timestamps for protocol validation;
+#  * 2 carbohydrate contrasts and 1 mixed meal: 6 structured breakfasts in total, as in the default;
+#  * habitual logging of main meals for the first 7 days after warm-up only (7 days of free-living
+#    history gave the individual learner its gain on BUT), structured mornings only afterwards.
+RECOMMENDED: dict[str, Any] = {
+    "reference_repeats": 3,
+    "contrast_carb_g": [25.0, 75.0],
+    "include_mixed_macronutrient_contrast": True,
+    "habitual_logging_days": 7,
+    "supervised_reference_repeats": 1,
+}
+CANDIDATES["recommended"] = RECOMMENDED
+PRESETS = {"default": {}, "recommended": RECOMMENDED}
 
 
 def compare(config: dict | None = None) -> dict:

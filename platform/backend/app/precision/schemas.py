@@ -242,6 +242,7 @@ class ProtocolDesignInput(Strict):
         }
     )
 
+    preset: Literal["default", "recommended"] = "default"
     days: int = Field(default=14, ge=7, le=28)
     warmup_days: int = Field(default=1, ge=0, le=3)
     reference_challenge_carb_g: float = Field(default=50.0, gt=0, le=150)
@@ -250,5 +251,7 @@ class ProtocolDesignInput(Strict):
     include_mixed_macronutrient_contrast: bool = True
     habitual_logging: bool = True
     habitual_meals_per_day: int = Field(default=3, ge=0, le=8)
+    habitual_logging_days: int | None = Field(default=None, ge=0, le=28)
     spacing_instruction: bool = True
+    supervised_reference_repeats: int = Field(default=1, ge=0, le=4)
     max_structured_meals_per_day: int = Field(default=1, ge=1, le=2)

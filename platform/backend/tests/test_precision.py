@@ -723,6 +723,18 @@ def test_response_quality_and_protocol_design(journey):
     assert c.post(design, headers=h["c"], json={"days": 40}).status_code == 422
     too_many = {"days": 7, "contrast_carb_g": [10, 20, 30, 40, 50, 60, 70, 80]}
     assert c.post(design, headers=h["c"], json=too_many).status_code == 422
+    rec = c.post(design, headers=h["c"], json={"preset": "recommended"}).json()
+    assert rec["preset"] == "recommended" and rec["schedule"]["structured_meals"] == 6
+    assert sum("habitual" in d for d in rec["schedule"]["days"]) == 8
+    override = {"preset": "recommended", "habitual_logging_days": 13}
+    assert (
+        c.post(design, headers=h["c"], json=override).json()["schedule"]["config"][
+            "habitual_logging_days"
+        ]
+        == 13
+    )
+    assert c.post(design, headers=h["c"], json={"preset": "nope"}).status_code == 422
+    assert c.post(design, headers=h["c"], json={"habitual_logging_days": 40}).status_code == 422
 
 
 def test_prospective_evaluation_endpoint(journey):
