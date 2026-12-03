@@ -3,7 +3,7 @@ from typing import Literal
 from uuid import UUID
 
 from app.schemas.inputs import ItemInput, Strict
-from pydantic import Field, field_validator
+from pydantic import ConfigDict, Field, field_validator
 
 
 def _aware(v):
@@ -13,6 +13,25 @@ def _aware(v):
 
 
 class ProtocolInput(Strict):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "key": "white-bread-50g",
+                    "name": "White bread, 50 g available carbohydrate",
+                    "items": [{"food_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6", "grams": 100}],
+                    "instructions": "After an overnight fast of at least 8 hours; no food or strenuous activity for 2 hours afterwards.",
+                    "eligibility": {
+                        "contraindicated_allergens": ["gluten"],
+                        "excluded_medication_categories": ["insulin"],
+                        "required_confirmations": ["not_pregnant"],
+                    },
+                    "target_repeats": 2,
+                }
+            ]
+        }
+    )
+
     key: str = Field(min_length=2, max_length=80, pattern=r"^[a-z0-9\-]+$")
     name: str = Field(min_length=3, max_length=200)
     items: list[ItemInput] = Field(min_length=1, max_length=10)
@@ -24,6 +43,19 @@ class ProtocolInput(Strict):
 
 
 class ChallengeInput(Strict):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "protocol_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+                    "scheduled_for": "2026-03-03T07:30:00+01:00",
+                    "conditions": {"not_pregnant": True},
+                    "clinical_authorization": "Eligibility reviewed by assigned clinician",
+                }
+            ]
+        }
+    )
+
     protocol_id: UUID
     scheduled_for: datetime
     episode_id: UUID | None = None
@@ -52,6 +84,34 @@ class ProposedMeal(Strict):
 
 
 class ProspectiveInput(Strict):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "alternatives": [
+                        {
+                            "label": "Bread and jam",
+                            "items": [
+                                {"food_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6", "grams": 80}
+                            ],
+                            "preparation": "toasted",
+                        },
+                        {
+                            "label": "Lentil salad",
+                            "items": [
+                                {"food_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6", "grams": 250}
+                            ],
+                        },
+                    ],
+                    "planned_at": "2026-03-10T08:00:00+01:00",
+                    "timezone": "Europe/Zurich",
+                    "mode": "descriptive",
+                    "include_substitutions": True,
+                }
+            ]
+        }
+    )
+
     alternatives: list[ProposedMeal] = Field(min_length=1, max_length=6)
     planned_at: datetime | None = None
     timezone: str = "UTC"
@@ -72,6 +132,27 @@ class RecipeProfileInput(Strict):
 
 
 class WeeklyPlanInput(Strict):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "mode": "B",
+                    "days": 7,
+                    "energy_min": 1700,
+                    "energy_max": 2300,
+                    "protein_min": 70,
+                    "fiber_min": 25,
+                    "carb_max": 250,
+                    "excluded_allergens": ["peanut"],
+                    "max_recipe_repeats_per_week": 2,
+                    "max_prep_minutes_per_day": 60,
+                    "strategy": "maintenance",
+                    "medication_acknowledgements": ["sglt2_inhibitor"],
+                }
+            ]
+        }
+    )
+
     mode: Literal["A", "B", "C"] = "A"
     days: int = Field(default=7, ge=1, le=7)
     include_snack: bool = False
@@ -105,10 +186,35 @@ class WeeklyPlanInput(Strict):
 
 
 class CalibrationInput(Strict):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "method": "random-slopes-eb-v1",
+                    "research_reference": "Ethics-approved protocol reference",
+                }
+            ]
+        }
+    )
+
     method: Literal["random-slopes-eb-v1", "ridge-to-population-v1"] = "random-slopes-eb-v1"
     research_reference: str = Field(min_length=10, max_length=500)
 
 
 class MetabolicPsychiatryInput(Strict):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "pairs": [
+                        ["sleep_hours", "glucose_daily_mean"],
+                        ["glucose_time_above_7_8", "mood"],
+                    ],
+                    "lag_days": 1,
+                }
+            ]
+        }
+    )
+
     pairs: list[tuple[str, str]] = Field(min_length=1, max_length=12)
     lag_days: int = Field(default=1, ge=0, le=7)
