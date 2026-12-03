@@ -256,3 +256,84 @@ class ProtocolDesignInput(Strict):
     spacing_instruction: bool = True
     supervised_reference_repeats: int = Field(default=1, ge=0, le=4)
     max_structured_meals_per_day: int = Field(default=1, ge=1, le=2)
+
+
+class PhotoMetadata(Strict):
+    """Device-supplied photo metadata (not independently verified). No image is stored here."""
+
+    captured_at: datetime
+    sha256: str | None = Field(default=None, pattern="^[0-9a-f]{64}$")
+    source: Literal["camera", "library"] = "camera"
+
+    @field_validator("captured_at")
+    @classmethod
+    def aware(cls, v):
+        return _aware(v)
+
+
+class MealStartInput(Strict):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {"capture_mode": "realtime", "photo": {"captured_at": "2026-03-03T07:31:10+01:00"}},
+                {
+                    "capture_mode": "offline_queue",
+                    "reported_start_at": "2026-03-03T07:30:00+01:00",
+                    "device_recorded_at": "2026-03-03T07:30:05+01:00",
+                },
+            ]
+        }
+    )
+    capture_mode: Literal["realtime", "offline_queue"] = "realtime"
+    reported_start_at: datetime | None = None  # realtime default: the server receipt time
+    device_recorded_at: datetime | None = None
+    photo: PhotoMetadata | None = None
+    challenge_id: UUID | None = None
+    meal_id: UUID | None = None
+
+    @field_validator("reported_start_at", "device_recorded_at")
+    @classmethod
+    def aware(cls, v):
+        return _aware(v)
+
+
+class SupervisedStartInput(Strict):
+    observed_start_at: datetime
+    mode: Literal["in_person", "video_call"]
+    confirmation_id: UUID | None = None  # attach to an existing confirmation
+    challenge_id: UUID | None = None
+    meal_id: UUID | None = None
+
+    @field_validator("observed_start_at")
+    @classmethod
+    def aware(cls, v):
+        return _aware(v)
+
+
+class MealStartLink(Strict):
+    meal_id: UUID
+
+
+class MealStartCorrection(Strict):
+    reported_start_at: datetime
+    reason: str = Field(min_length=3, max_length=500)
+
+    @field_validator("reported_start_at")
+    @classmethod
+    def aware(cls, v):
+        return _aware(v)
+
+
+class StudyPeriodInput(Strict):
+    study_key: str = Field(pattern="^[a-z0-9][a-z0-9-]{2,79}$")
+    phase: Literal["calibration", "intervention", "evaluation", "follow_up"]
+    starts_at: datetime
+    ends_at: datetime
+    arm: str | None = Field(default=None, max_length=40)
+    protocol_preset: Literal["default", "recommended"] | None = None
+    supersedes_id: UUID | None = None
+
+    @field_validator("starts_at", "ends_at")
+    @classmethod
+    def aware(cls, v):
+        return _aware(v)

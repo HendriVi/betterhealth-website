@@ -11,7 +11,7 @@ from __future__ import annotations
 import functools
 import json
 import math
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Literal
 from uuid import UUID
@@ -348,7 +348,16 @@ def calibration_progress(
     clinical = service.calibration_progress(db, patient_id, readings, meals, records, days)
     quality_meals = individual.meal_quality(readings, records, providers, sensors)
     sensor = sensor_metadata(providers[0] if len(set(providers)) == 1 else None, readings)
-    out = calibration_info.summarize(readings, records, quality_meals, sensor, clinical)
+    from app.database.session import utcnow
+
+    overdue = sum(
+        c.status == "scheduled" and c.scheduled_for < utcnow() - timedelta(hours=24)
+        for c in db.scalars(select(MealChallenge).where(MealChallenge.patient_id == patient_id))
+    )
+    timings = service.timing_for_meals(db, patient_id, meals)
+    out = calibration_info.summarize(
+        readings, records, quality_meals, sensor, clinical, timings, overdue
+    )
     audit(db, user, "precision.calibration_progress.read", patient_id, patient_id)
     db.commit()
     return out
@@ -1399,6 +1408,9 @@ def response_quality(
         {"exclude_low_timestamp_confidence": exclude_low_timestamp_confidence},
         quality_version,
     )
+    timings = service.timing_for_meals(db, patient_id, [m for m, _ in records])
+    for m in report["meals"]:
+        m["timing"] = timings.get(m["meal_id"])
     db.commit()
     return report
 

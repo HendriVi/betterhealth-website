@@ -317,3 +317,54 @@ def test_prospective_evaluation_participant_and_primary2():
     empty = pa.evaluate_participant([], [row(50.0)])
     assert not empty["evaluable"] and empty["abstention_rate"] == 1.0
     assert pa.primary2([empty])["n_evaluable"] == 0
+
+
+def test_meal_timing_classes():
+    from datetime import UTC, datetime, timedelta
+    from types import SimpleNamespace
+
+    from app.precision import timing
+
+    t = datetime(2026, 3, 2, 7, 30, tzinfo=UTC)
+
+    def row(**kw):
+        base = dict(
+            id=1,
+            server_received_at=t,
+            reported_start_at=t,
+            device_recorded_at=None,
+            capture_mode="realtime",
+            photo=None,
+            supervised_start_at=None,
+        )
+        return SimpleNamespace(**{**base, **kw})
+
+    assert timing.classify(row())["class"] == "verified_server_receipt"
+    late = row(server_received_at=t + timedelta(minutes=6))
+    assert timing.classify(late)["class"] == "self_reported"
+    offline = row(
+        capture_mode="offline_queue",
+        device_recorded_at=t,
+        server_received_at=t + timedelta(hours=3),
+        photo={"captured_at": (t + timedelta(minutes=3)).isoformat()},
+    )
+    out = timing.classify(offline)
+    assert out["class"] == "self_reported_photo_corroborated" and "delayed_upload" in out["flags"]
+    conflict = row(
+        capture_mode="offline_queue", photo={"captured_at": (t + timedelta(hours=1)).isoformat()}
+    )
+    assert timing.classify(conflict)["class"] == "self_reported"
+    assert "photo_time_conflict" in timing.classify(conflict)["flags"]
+    sup = row(supervised_start_at=t - timedelta(minutes=12))
+    out = timing.classify(sup)
+    assert out["class"] == "verified_supervised"
+    assert "reported_differs_from_supervised" in out["flags"]
+    assert out["reference_start_at"] == (t - timedelta(minutes=12)).isoformat()
+    now = t
+    assert timing.validate_client_times(now, t + timedelta(minutes=5))
+    assert timing.validate_client_times(now, t - timedelta(days=15))
+    assert timing.validate_client_times(now, t - timedelta(days=3), None) == []
+    meal = SimpleNamespace(consumed_at=t, created_at=t + timedelta(hours=2), supersedes_id=None)
+    only = timing.meal_timing(meal)
+    assert only["class"] == "self_reported_meal_log_only" and "logged_late" in only["flags"]
+    assert not only["verified"]

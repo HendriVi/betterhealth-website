@@ -122,3 +122,56 @@ class RecipeProfile(Base):
     cuisine: Mapped[str | None] = mapped_column(String(80))
     reviewed_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     __table_args__ = (CheckConstraint("prep_minutes IS NULL OR prep_minutes >= 0"),)
+
+
+class MealStartConfirmation(Identity, PatientOwned, Base):
+    """Start-of-meal confirmation. `server_received_at` is set by the server, never the client.
+
+    Self-reported times (`reported_start_at`, `device_recorded_at`, photo metadata) are kept
+    separate from the server receipt and from an independently observed (supervised) start.
+    Append-only: corrections create a new row that supersedes the previous one.
+    """
+
+    __tablename__ = "meal_start_confirmations"
+    server_received_at: Mapped[datetime] = mapped_column(UTCDateTime, index=True)
+    reported_start_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    device_recorded_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    capture_mode: Mapped[str] = mapped_column(String(30))
+    photo: Mapped[dict | None] = mapped_column(JSON)
+    challenge_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("meal_challenges.id"))
+    meal_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("meals.id"), index=True)
+    recorded_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    supervised_start_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    supervised_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    supervised_recorded_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    supervision_mode: Mapped[str | None] = mapped_column(String(30))
+    supersedes_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("meal_start_confirmations.id"), unique=True
+    )
+    correction_reason: Mapped[str | None] = mapped_column(Text)
+    __table_args__ = (
+        CheckConstraint("capture_mode IN ('realtime','offline_queue','supervised_only')"),
+        CheckConstraint(
+            "supervision_mode IS NULL OR supervision_mode IN ('in_person','video_call')"
+        ),
+    )
+
+
+class StudyPeriod(Identity, PatientOwned, Base):
+    """A participant's phase in a prospective study (calibration, intervention, evaluation)."""
+
+    __tablename__ = "study_periods"
+    study_key: Mapped[str] = mapped_column(String(80), index=True)
+    phase: Mapped[str] = mapped_column(String(30))
+    starts_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    ends_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    arm: Mapped[str | None] = mapped_column(String(40))
+    protocol_preset: Mapped[str | None] = mapped_column(String(30))
+    recorded_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    supersedes_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("study_periods.id"), unique=True
+    )
+    __table_args__ = (
+        CheckConstraint("phase IN ('calibration','intervention','evaluation','follow_up')"),
+        CheckConstraint("ends_at > starts_at"),
+    )

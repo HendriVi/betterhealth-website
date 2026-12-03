@@ -418,3 +418,39 @@ def lab_observations(db, patient_id):
     return list(
         db.scalars(current_observations(patient_id).where(Observation.code.in_(LAB_REQUIREMENTS)))
     )
+
+
+def timing_for_meals(db, patient_id, meals) -> dict[str, dict]:
+    """Timing provenance (meal-timing-v1) for each active meal, keyed by meal id.
+
+    A confirmation links to a meal directly, through a meal it corrects, or through a recorded
+    challenge. Meal times are reported as stated; nothing is shifted.
+    """
+    from app.models.entities import Meal
+    from app.precision import timing
+    from app.precision.models import MealStartConfirmation
+
+    rows = timing.active_confirmations(
+        list(
+            db.scalars(
+                select(MealStartConfirmation).where(MealStartConfirmation.patient_id == patient_id)
+            )
+        )
+    )
+    challenge_meal = {
+        c.id: c.meal_id
+        for c in db.scalars(select(MealChallenge).where(MealChallenge.patient_id == patient_id))
+        if c.meal_id
+    }
+    all_meals = {m.id: m for m in db.scalars(select(Meal).where(Meal.patient_id == patient_id))}
+    by_meal: dict = {}
+    for r in rows:
+        target = r.meal_id or challenge_meal.get(r.challenge_id)
+        if target is not None:
+            by_meal.setdefault(target, []).append(r)
+    out = {}
+    for meal in meals:
+        linked = [r for mid in timing.meal_chain_ids(meal, all_meals) for r in by_meal.get(mid, [])]
+        latest = max(linked, key=lambda r: r.server_received_at) if linked else None
+        out[str(meal.id)] = timing.meal_timing(meal, latest)
+    return out

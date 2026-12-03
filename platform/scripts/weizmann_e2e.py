@@ -588,6 +588,62 @@ def main():
         and "not_established" in cp,
         {k: cp.get(k) for k in ["status", "current"]},
     )
+    r = run.c.post(f"/precision/patients/{pid}/meal-starts", headers=p, json={})
+    ms = r.json() if r.status_code == 201 else {}
+    run.check(
+        9,
+        "real-time start-of-meal confirmation is server-timestamped and verified",
+        ms.get("verification", {}).get("class") == "verified_server_receipt"
+        and ms.get("server_received_at") is not None,
+        r.status_code,
+    )
+    future = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
+    r = run.c.post(
+        f"/precision/patients/{pid}/meal-starts",
+        headers=p,
+        json={"capture_mode": "offline_queue", "reported_start_at": future},
+    )
+    run.check(9, "future self-reported start time rejected", r.status_code == 422, r.status_code)
+    r = run.c.get(f"/precision/patients/{pid}/meal-timing", headers=c)
+    mt = r.json() if r.status_code == 200 else {}
+    run.check(
+        9,
+        "meal timing provenance distinguishes verified from self-reported times",
+        r.status_code == 200 and "self_reported_meal_log_only" in mt.get("class_counts", {}),
+        mt.get("class_counts"),
+    )
+    study = f"e2e-{tag}"
+    now = datetime.now(UTC)
+    for phase, a, b in [("calibration", -20, -6), ("evaluation", -6, 1)]:
+        r = run.c.post(
+            f"/precision/patients/{pid}/study-periods",
+            headers=c,
+            json={
+                "study_key": study,
+                "phase": phase,
+                "starts_at": (now + timedelta(days=a)).isoformat(),
+                "ends_at": (now + timedelta(days=b)).isoformat(),
+                "arm": "B",
+                "protocol_preset": "recommended",
+            },
+        )
+    run.check(9, "study periods recorded (research consent)", r.status_code == 201, r.text[:200])
+    export_url = f"/precision/research/studies/{study}/export"
+    r = run.c.get(export_url, headers=c)
+    run.check(9, "clinician cannot run the research export", r.status_code == 403, r.status_code)
+    r = run.c.get(export_url, headers=admin, params={"include_glucose": "false"})
+    ex = r.json() if r.status_code == 200 else {}
+    man = ex.get("manifest", {})
+    run.check(
+        9,
+        "pseudonymised research export separates calibration and evaluation, no predictions",
+        r.status_code == 200
+        and man.get("n_participants") == 1
+        and man.get("contains_predictions") is False
+        and pid not in r.text
+        and {"calibration_meals", "evaluation_meals"} <= set(ex["participants"][0]),
+        {k: man.get(k) for k in ["n_calibration_meals", "n_evaluation_meals"]},
+    )
 
     # 11 planning
     for name, slots in [

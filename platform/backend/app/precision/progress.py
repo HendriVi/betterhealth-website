@@ -65,7 +65,33 @@ def _daily_coverage(readings, expected_minutes: float) -> dict[str, float]:
     return {d: round(min(1.0, n * expected_minutes / 1440), 3) for d, n in sorted(per_day.items())}
 
 
-def summarize(readings, records, quality_meals, sensor, clinical) -> dict[str, Any]:
+def missing_observations(readings, records, overdue_challenges=0) -> dict[str, Any]:
+    """What was expected but not observed; nothing is imputed."""
+    times = sorted(t for t, _ in readings)
+    gaps = [(b - a).total_seconds() / 60 for a, b in zip(times, times[1:])]
+    days_with = {t.date() for t in times}
+    span = (times[-1].date() - times[0].date()).days + 1 if times else 0
+    unscored: Counter = Counter(r.status for _, r in records if r.status != "ok")
+    return {
+        "cgm_days_without_readings": span - len(days_with) if times else None,
+        "cgm_gaps_over_60_min": sum(g > 60 for g in gaps),
+        "cgm_gap_hours_total": round(sum(g for g in gaps if g > 15) / 60, 1),
+        "meals_without_scorable_response": dict(unscored),
+        "overdue_structured_meals": overdue_challenges,
+        "note": "Missing observations are reported, never imputed. Responses are recomputed "
+        "automatically when delayed CGM data arrive.",
+    }
+
+
+def summarize(
+    readings,
+    records,
+    quality_meals,
+    sensor,
+    clinical,
+    timings: dict | None = None,
+    overdue_challenges: int = 0,
+) -> dict[str, Any]:
     """`records`: (meal, response record); `quality_meals`: individual.meal_quality output."""
     expected = float(
         sensor.get("observed_median_interval_minutes") or sensor.get("native_interval_minutes") or 5
@@ -169,6 +195,8 @@ def summarize(readings, records, quality_meals, sensor, clinical) -> dict[str, A
             "note": "Low timestamp confidence does not prove a wrong time; flat responses are "
             "often rated low (results sections 10 and 13).",
         },
+        "timestamp_verification": _timing_summary(timings or {}, records),
+        "missing_observations": missing_observations(readings, records, overdue_challenges),
         "thresholds": THRESHOLDS,
         "current": current,
         "met": met,
@@ -182,4 +210,20 @@ def summarize(readings, records, quality_meals, sensor, clinical) -> dict[str, A
         "evidence_classes": evidence.glossary(),
         "notice": "Descriptive calibration progress. No observation is imputed, and meeting a "
         "threshold does not activate any clinical prediction.",
+    }
+
+
+def _timing_summary(timings: dict, records) -> dict[str, Any]:
+    from app.precision import timing
+
+    classes = Counter(t["class"] for t in timings.values())
+    flags = Counter(f for t in timings.values() for f in t["flags"])
+    scored = [str(m.id) for m, r in records if r.status == "ok"]
+    return {
+        "version": timing.TIMING_VERSION,
+        "class_counts": dict(classes),
+        "flag_counts": dict(flags),
+        "verified_meals": sum(t["verified"] for t in timings.values()),
+        "verified_scored_meals": sum(timings.get(m, {}).get("verified", False) for m in scored),
+        "definitions": timing.DEFINITIONS,
     }
