@@ -33,6 +33,7 @@ from app.models.entities import (
 )
 from app.nutrition.composition import composition
 from app.precision import individual, memory, service
+from app.precision import progress as calibration_info
 from app.precision.models import (
     ChallengeProtocol,
     IndividualCalibration,
@@ -325,6 +326,30 @@ def calibration(patient_id: UUID, days: int = Query(14, ge=7, le=14), user=AUTH,
     readings, meals, records, _ = memory_entries(db, patient_id)
     out = service.calibration_progress(db, patient_id, readings, meals, records, days)
     audit(db, user, "precision.calibration.read", patient_id, patient_id)
+    db.commit()
+    return out
+
+
+@router.get("/patients/{patient_id}/calibration-progress")
+@plain_result
+def calibration_progress(
+    patient_id: UUID, days: int = Query(14, ge=7, le=14), user=AUTH, db: Session = DB
+):
+    """Information content of the calibration so far (descriptive; quality-v1).
+
+    Data completeness, repeated-meal observations with evidence classes, measurement quality and
+    the evidence-based requirements still missing. Nothing is predicted or imputed.
+    """
+    from app.glucose.quality import sensor_metadata
+
+    patient_access(db, user, patient_id)
+    readings, meals, records, _ = memory_entries(db, patient_id)
+    providers, sensors = _quality_inputs(db, patient_id)
+    clinical = service.calibration_progress(db, patient_id, readings, meals, records, days)
+    quality_meals = individual.meal_quality(readings, records, providers, sensors)
+    sensor = sensor_metadata(providers[0] if len(set(providers)) == 1 else None, readings)
+    out = calibration_info.summarize(readings, records, quality_meals, sensor, clinical)
+    audit(db, user, "precision.calibration_progress.read", patient_id, patient_id)
     db.commit()
     return out
 

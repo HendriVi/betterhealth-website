@@ -799,3 +799,39 @@ def test_committed_commercial_prior_manifest():
     assert "cgmacros" in {d["key"] for d in m["excluded_datasets"]}
     assert "training_patients" not in state
     assert m["target_convention"] == "iauc-v1-premeal15min-positive-linear-maxgap15"
+
+
+def test_calibration_progress_endpoint(journey):
+    c, h, pid = journey["c"], journey["h"], journey["pid"]
+    url = P + f"/precision/patients/{pid}/calibration-progress"
+    r = c.get(url, headers=h["p"])  # descriptive: the patient may see their own progress
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["version"] == "calibration-progress-v1"
+    # 3 days of data: short of the evidence-based 7 calibration days
+    assert out["status"] == "observed_responses_only"
+    assert out["met"]["calibration_days"] is False
+    names = {x["requirement"] for x in out["remaining_requirements"]}
+    assert {"usable_responses", "calibration_days"} <= names
+    assert all(x["basis"] and x["source"] for x in out["remaining_requirements"])
+    dc = out["data_completeness"]
+    assert dc["logged_meals"] == 6 and dc["usable_responses"] <= dc["scored_responses"] <= 6
+    assert sum(v["logged"] for v in dc["meals_by_day"].values()) == 6
+    groups = out["repeated_meals"]["groups"]
+    assert groups and all(g["n"] >= 2 for g in groups.values())
+    assert all(
+        g["evidence_class"] in {"observed_reliable", "observed_variable"} for g in groups.values()
+    )
+    assert "experimental_prediction" in out["evidence_classes"]["classes"]
+    assert out["not_established"] and "clinical_prerequisites" in out
+    assert c.get(url, headers=h["c"], params={"days": 3}).status_code == 422
+
+
+def test_evidence_classification():
+    from app.precision import evidence
+
+    assert evidence.classify_observed([])["evidence_class"] == "no_individual_evidence"
+    assert evidence.classify_observed([100])["evidence_class"] == "observed_single"
+    assert evidence.classify_observed([100, 110])["evidence_class"] == "observed_reliable"
+    assert evidence.classify_observed([50, 150])["evidence_class"] == "observed_variable"
+    assert evidence.classify_observed([0, 0])["evidence_class"] == "observed_variable"
