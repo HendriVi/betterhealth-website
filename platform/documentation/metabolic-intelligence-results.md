@@ -482,3 +482,40 @@ On all 150 scorable Hall meals:
 | Mean prediction vs observed | 112.8 vs 138.2 |
 
 The prior has no predictive value on standardized meals in a population that includes prediabetes and diabetes. This confirms the "weak" verdict in §7, and the prior stays research-only and uninstalled.
+
+## 11. Calibration window: what short free-living logging yields (second session)
+
+Source: `research/metabolic-intelligence/reports/calibration-window.json` (`scripts/calibration_window_evaluate.py`, about 25 s). Public recordings cover one sensor session (median about 8 days for Duke, 10 for BUT and 10 for CGMacros), so a 14-day window cannot be observed. 14-day figures below are **extrapolations** (per-day rate × 14).
+
+### 11.1 Yield without any spacing instruction (per-person medians)
+
+| Dataset | People | Logged eating occasions per day | Scorable per day | Scorable fraction | Scorable in first 7 days (observed) | Projected 14-day scorable (IQR) | Share projected ≥10 / ≥20 |
+|---|---|---|---|---|---|---|---|
+| Duke | 15 | 5.0 | 2.5 | 0.51 | 18 [11, 19.5] | 35 [21, 39] | 0.93 / 0.73 |
+| BUT | 58 | 6.5 | 1.8 | 0.30 | 12 [8, 15] | 25 [20, 29] | 0.91 / 0.72 |
+| CGMacros* | 45 | 3.8 | 2.7 | 0.76 | 21 [18, 21] | 38 [34, 42] | 1.00 / 0.98 |
+
+These per-person medians differ from the pooled fractions in §2 (Duke 38%, BUT 26%) because people log different amounts. Study participants logged every eating occasion. The protocol asks for main meals (3 per day), so its lower expected counts are an instruction-dependent design choice, not a contradiction. `calibration-protocol-v1` now returns `assumptions.basis`, which marks each input as measured, a measured range, assumed, or instruction-dependent.
+
+### 11.2 Calibration length (history = first L days; test = the same meals from day 7 on, no updating)
+
+| Dataset | L (days) | People | Median history meals | Bayes Δ own mean [95% CI] | Kalman Δ | Auto Δ | Population dataset mean Δ |
+|---|---|---|---|---|---|---|---|
+| BUT | 3 | 51 | 5 | −1.1 [−7.0, 5.4] (answers 55%) | +0.4 [−5.2, 6.9] | +1.1 [−0.2, 4.0] | −3.8 [−9.6, 0.5] |
+| BUT | 5 | 51 | 9 | **−5.6 [−9.9, −1.6]** | −2.4 [−6.3, 2.5] | −2.7 [−5.5, 0.3] | −2.7 [−6.4, 0.2] |
+| BUT | 7 | 51 | 12 | **−8.3 [−13.0, −4.3]** | **−5.9 [−10.3, −1.8]** | **−5.3 [−9.5, −0.9]** | −2.2 [−5.6, 0.9] |
+| CGMacros* | 3 | 44 | 9 | −11.5 [−24.8, 2.3] | −5.2 [−11.0, 0.3] | −0.5 [−3.3, 2.5] | +11.8 [1.3, 23.4] |
+| CGMacros* | 5 | 44 | 15 | **−12.7 [−23.7, −2.0]** | −1.4 [−6.6, 3.8] | −8.7 [−20.7, 1.1] | +16.6 [7.4, 27.4] |
+| CGMacros* | 7 | 44 | 21 | **−15.1 [−24.8, −5.2]** | −4.6 [−10.6, 0.9] | **−13.7 [−24.0, −3.1]** | +17.1 [7.7, 27.4] |
+
+On BUT at L = 7: Bayes MAE 53.2 vs own mean 62.1; coverage 0.91.
+
+Duke has only 4 people with three or more scorable meals after day 7 (25 test meals), so its estimates are reported in the JSON but not interpreted.
+
+\* CGMacros: research-only.
+
+**Interpretation:**
+
+- With free-living logging alone, about 5 days are needed before the individual Bayesian learner helps, and the gain grows to 7 days. With 3 days it does not help.
+- On BUT, a constant population mean is about as good as the own mean, so at 3 days neither individual nor population information is useful.
+- These results support keeping the habitual-logging component and a calibration of at least one week. They do not establish that 14 days are better than 7: that comparison cannot be made in public data and is an objective of the pilot.

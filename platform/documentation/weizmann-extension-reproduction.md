@@ -123,6 +123,7 @@ uv run python scripts/individual_learning_evaluate.py   # ~70 s -> research/meta
 uv run python scripts/metabolic_transfer.py             # ~75 s -> research/metabolic-intelligence/reports/transfer.json
 uv run python scripts/build_commercial_prior.py         # Duke+BUT prior + .sha256 + manifest; never installs
 uv run python scripts/standardized_meal_evaluate.py     # <1 s -> reports/standardized-meals.json (Hall 2018, CC BY 4.0)
+uv run python scripts/calibration_window_evaluate.py    # ~25 s -> reports/calibration-window.json
 # Optional, explicit only: --install [--force] copies it to <MODEL_ARTIFACT_ROOT>/precision/population-state.json
 ```
 

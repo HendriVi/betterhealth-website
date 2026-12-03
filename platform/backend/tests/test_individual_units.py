@@ -217,3 +217,15 @@ def test_hall_standardized_meals_transcription():
         "protein": 11.0,
     }
     assert SENSOR["hall"] in SENSORS
+
+
+def test_protocol_reports_assumption_basis():
+    from ml.individual import protocol
+
+    info = protocol.expected_information()
+    basis = info["assumptions"]["basis"]
+    assert basis["structured_after_overnight_fast"]["status"] == "measured"
+    assert basis["habitual_with_spacing_instruction"]["status"] == "assumed"
+    for key, entry in basis.items():
+        if key in protocol.DEFAULTS["expected_scorable_fraction"]:
+            assert entry["value"] == protocol.DEFAULTS["expected_scorable_fraction"][key]

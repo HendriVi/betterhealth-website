@@ -14,6 +14,15 @@ Real-data inputs (research/metabolic-intelligence/reports/transfer.json, individ
     persons with a wider spread of carbohydrate per meal benefited more (exploratory).
   * repeated identical meals were only moderately reproducible (ICC 0.34-0.76; median CV 32-43%),
     so a reference meal should be repeated at least twice.
+Added after the Hall 2018 standardized-meal evaluation and the calibration-window evaluation
+(reports standardized-meals.json, calibration-window.json); see ASSUMPTION_BASIS:
+  * structured, fasted breakfasts were scorable 85% of the time (Hall 2018), matching the 0.85
+    assumption;
+  * even standardized meals had a within-person median CV of 44%; only a low-fat, high-sugar meal
+    separated people reliably (ICC 0.84 vs 0.33-0.35), so the reference meal should be low in fat
+    and fibre;
+  * with free-living logging, 7 days of history gave a Bayes gain over the own mean on BUT, 5 days
+    a smaller one and 3 days none, so the habitual-logging days are not a formality.
 Defaults below are a priori choices; they must be reviewed by the clinical team and an ethics
 board before use. No meal content is prescribed here: actual challenge foods come from
 clinician-configured challenge protocols, and allergen/medication review stays a precondition.
@@ -47,6 +56,33 @@ DEFAULTS: dict[str, Any] = {
         "habitual_without_spacing_instruction": 0.30,
     },
     "residual_sd_assumed": 70.0,
+}
+
+
+# Which design inputs are measured in commercially usable data and which remain assumptions.
+ASSUMPTION_BASIS: dict[str, dict] = {
+    "structured_after_overnight_fast": {
+        "status": "measured",
+        "value": 0.85,
+        "evidence": "Hall 2018 (CC BY 4.0): 150/176 standardized breakfasts scorable under v1",
+    },
+    "habitual_without_spacing_instruction": {
+        "status": "measured (range)",
+        "value": 0.30,
+        "evidence": "Per-person median scorable fraction of free-living logs: BUT 0.30, Duke 0.51 "
+        "(CGMacros 0.76, research-only); the default uses the conservative end",
+    },
+    "habitual_with_spacing_instruction": {
+        "status": "assumed",
+        "value": 0.45,
+        "evidence": "No dataset tested a spacing instruction; replace with pilot data",
+    },
+    "habitual_meals_per_day": {
+        "status": "instruction-dependent",
+        "value": 3,
+        "evidence": "Study participants logged 5.0 (Duke) and 6.5 (BUT) eating occasions per day; "
+        "the protocol asks for main meals only, so fewer are expected",
+    },
 }
 
 
@@ -196,6 +232,7 @@ def expected_information(config: dict | None = None, draws: int = 400, seed: int
         "assumptions": {
             "scorable_fractions": f,
             "residual_sd_assumed": c["residual_sd_assumed"],
+            "basis": ASSUMPTION_BASIS,
             "note": "Expectations under documented priors and assumed scorable fractions; not outcomes.",
         },
     }
