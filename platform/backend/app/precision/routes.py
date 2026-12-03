@@ -11,6 +11,7 @@ from __future__ import annotations
 import functools
 import json
 import math
+from datetime import datetime
 from pathlib import Path
 from uuid import UUID
 
@@ -20,9 +21,17 @@ from app.authentication.security import access_patient, audit, clinician, curren
 from app.core.config import get_settings
 from app.database.session import get_db
 from app.glucose.processing import CONVENTION, CONVENTIONS, metrics, reproducibility, sensitivity
-from app.models.entities import Assessment, Meal, NutritionPlan, Observation, Recipe, Treatment
+from app.models.entities import (
+    Assessment,
+    Meal,
+    NutritionPlan,
+    Observation,
+    Recipe,
+    Sensor,
+    Treatment,
+)
 from app.nutrition.composition import composition
-from app.precision import memory, service
+from app.precision import individual, memory, service
 from app.precision.models import (
     ChallengeProtocol,
     IndividualCalibration,
@@ -37,6 +46,7 @@ from app.precision.schemas import (
     ChallengeRecord,
     MetabolicPsychiatryInput,
     ProspectiveInput,
+    ProtocolDesignInput,
     ProtocolInput,
     RecipeProfileInput,
     WeeklyPlanInput,
@@ -404,7 +414,7 @@ def comparable_meals(patient_id: UUID, body: ProspectiveInput, user=AUTH, db: Se
 # --- prospective meal comparison --------------------------------------------------------------
 
 
-def _calibration_estimate(db, patient_id, query, readings, planned_at, timezone):
+def _calibration_estimate(db, patient_id, query, readings, planned_at, timezone, key=None):
     from ml.adaptive import random_slopes
 
     calibration_row = service.latest_calibration(db, patient_id)
@@ -413,6 +423,20 @@ def _calibration_estimate(db, patient_id, query, readings, planned_at, timezone)
     state = calibration_row.state
     at = planned_at
     baseline = service.recent_baseline(readings, at) if at is not None else None
+    if state.get("method") == individual.METHOD:
+        result = individual.predict(
+            state["posterior"], individual.query_row(query["nutrients"], baseline, key)
+        )
+        if result["status"] != "experimental_prediction_available":
+            return result
+        return {
+            **result,
+            "unit": "mmol/L*min",
+            "target_convention": calibration_row.target_convention,
+            "calibration_id": str(calibration_row.id),
+            "validation": "Individual-only learner; not clinically validated; research use only",
+            "baseline_glucose_used": baseline,
+        }
     row = (
         service.meal_feature_row(at or planned_at, timezone, query["nutrients"], baseline)
         if at
@@ -479,7 +503,13 @@ def prospective(patient_id: UUID, body: ProspectiveInput, user=AUTH, db: Session
         estimate = None
         if body.mode == "experimental":
             estimate = _calibration_estimate(
-                db, patient_id, query, readings, body.planned_at, body.timezone
+                db,
+                patient_id,
+                query,
+                readings,
+                body.planned_at,
+                body.timezone,
+                memory.fingerprint(query["items"], alt.preparation),
             )
             statuses.append(estimate["status"])
         if not any(
@@ -668,12 +698,23 @@ def _experimental_recipe_estimates(db, patient_id, recipes):
     if not row or row.status != "experimental":
         raise HTTPException(409, "Mode C requires a fitted experimental calibration")
     state = row.state
-    population = state["population"]
     readings = glucose_rows(db, patient_id)
     baseline = service.recent_baseline(readings, datetime.now(UTC))
+    out = []
+    if state["method"] == individual.METHOD:
+        for r in recipes:
+            nutrients = {k: {"value": v} for k, v in r["nutrients"].items()}
+            pred = individual.predict(state["posterior"], individual.query_row(nutrients, baseline))
+            info = (
+                {"estimate": pred["estimate"], "calibration_id": str(row.id)}
+                if pred["status"] == "experimental_prediction_available"
+                else None
+            )
+            out.append({**r, "response": {**(r.get("response") or {}), "experimental": info}})
+        return out
+    population = state["population"]
     if baseline is None:
         baseline = population["center"]["baseline_glucose"]
-    out = []
     for r in recipes:
         slot = next((m for m in SLOT_HOURS if m in r.get("meal_types", [])), "lunch")
         hour = SLOT_HOURS[slot]
@@ -844,7 +885,19 @@ def _population_state():
     manifest = state.get("manifest", {})
     if not manifest.get("dataset_license") or "research" not in manifest.get("allowed_uses", []):
         return None
+    # Non-commercial sources (e.g. CGMacros, CC BY-NC-SA) are never loaded outside development/test.
+    noncommercial = "-NC" in manifest["dataset_license"].upper() or any(
+        d.get("commercial_use") is False for d in manifest.get("source_datasets", [])
+    )
+    if noncommercial and get_settings().environment in {"staging", "production"}:
+        return None
     return state
+
+
+def _quality_inputs(db, patient_id):
+    providers = sorted({o.source for o in db.scalars(current_observations(patient_id, "glucose"))})
+    sensors = list(db.scalars(select(Sensor).where(Sensor.patient_id == patient_id)))
+    return providers, sensors
 
 
 def _rows_from_records(db, patient_id, readings, records):
@@ -875,11 +928,26 @@ def fit_calibration(patient_id: UUID, body: CalibrationInput, user=AUTH, db: Ses
             "Experimental calibration requires a clinical/research role and "
             "patient research consent",
         )
-    population = _population_state()
+    individual_only = body.method == individual.METHOD
+    population = None if individual_only else _population_state()
     readings, _, records, _ = memory_entries(db, patient_id)
     rows, y, times = _rows_from_records(db, patient_id, readings, records)
-    status, posterior, evaluation = "abstained", {"status": "abstained"}, {}
-    if population is None:
+    status, posterior = "abstained", {"status": "abstained"}
+    evaluation: dict = {}
+    if individual_only:
+        # Learns exclusively from this patient's own measured responses; no population prior.
+        providers, sensors = _quality_inputs(db, patient_id)
+        own, excluded = individual.history(
+            readings,
+            records,
+            providers,
+            sensors,
+            {"exclude_low_timestamp_confidence": body.exclude_low_timestamp_confidence},
+        )
+        status, posterior, evaluation = individual.fit(own, excluded)
+        y = [r["y"] for r in own]
+        times = [datetime.fromisoformat(r["measured_at"]) for r in own]
+    elif population is None:
         posterior = {"status": "abstained", "reason": "No trusted population prior is installed"}
     elif population["manifest"].get("target_convention") != CONVENTION:
         posterior = {"status": "abstained", "reason": "Population prior target convention mismatch"}
@@ -988,6 +1056,24 @@ def model_uncertainty(patient_id: UUID, user=AUTH, db: Session = DB):
     posterior = row.state.get("posterior") or {}
     population = row.state.get("population") or {}
     cov = posterior.get("covariance")
+    if row.method == individual.METHOD:
+        return {
+            "status": row.status,
+            "method": row.method,
+            "n_meals": row.n_meals,
+            "population_prior_used": False,
+            "priors": posterior.get("priors"),
+            "excluded_meals": posterior.get("excluded"),
+            "abstention_rules": [
+                "fewer than 3 usable own measured responses (method-specific minimums: "
+                "mean 3, Bayes/Kalman 5, ridge 10)",
+                "proposed meal outside the patient's measured carbohydrate range",
+                "missing carbohydrate (regression learners)",
+                "a learner is used only after beating the patient's own mean on their own "
+                "earlier meals; otherwise the own mean is reported",
+            ],
+            "evaluation": row.evaluation,
+        }
     return {
         "status": row.status,
         "method": row.method,
@@ -1230,3 +1316,53 @@ def research_report(report: str, user=AUTH):
     if not path.is_file():
         raise HTTPException(404, "Report not generated in this installation")
     return {"report": report, "research_only": True, **json.loads(path.read_text())}
+
+
+# --- data quality and calibration-protocol design ----------------------------------------------
+
+
+@router.get("/patients/{patient_id}/response-quality")
+@plain_result
+def response_quality(
+    patient_id: UUID,
+    exclude_low_timestamp_confidence: bool = True,
+    user=AUTH,
+    db: Session = DB,
+):
+    """Timestamp confidence, contamination, sensor metadata and reproducibility (descriptive)."""
+    patient_access(db, user, patient_id)
+    readings, _, records, _ = memory_entries(db, patient_id)
+    providers, sensors = _quality_inputs(db, patient_id)
+    report = individual.quality_report(
+        readings,
+        records,
+        providers,
+        sensors,
+        {"exclude_low_timestamp_confidence": exclude_low_timestamp_confidence},
+    )
+    db.commit()
+    return report
+
+
+@router.post("/calibration-protocols/design")
+@plain_result
+def design_calibration_protocol(body: ProtocolDesignInput, user=AUTH):
+    """Configurable 14-day calibration protocol and its expected information (no patient data)."""
+    from ml.individual import protocol
+
+    clinician(user)
+    config = body.model_dump()
+    try:
+        plan = protocol.schedule(config)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {
+        "schedule": plan,
+        "expected_information": protocol.expected_information(config),
+        "alternatives": protocol.compare(config),
+        "preconditions": [
+            "Challenge foods come from clinician-configured challenge protocols",
+            "Allergen, intolerance and medication review before any structured meal",
+            "Ethics approval and consent where used for research",
+        ],
+    }

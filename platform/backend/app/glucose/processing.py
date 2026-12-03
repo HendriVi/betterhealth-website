@@ -164,6 +164,7 @@ def meal_response(rows, meal_at, other_meals=(), signed=False):
 
 RESPONSE_VERSION = "responses-v2"
 ZEEVI_CONVENTION = "iauc-zeevi2015op-premeal30min-positive-linear-maxgap20"
+HARMONIZED_CONVENTION = "iauc-h15-premeal30min-positive-linear-maxgap20"
 
 # Each convention is an explicit, immutable parameter set. Never mix targets across conventions.
 CONVENTIONS: dict[str, dict] = {
@@ -189,6 +190,21 @@ CONVENTIONS: dict[str, dict] = {
             "baseline (Wolever & Jenkins 1986) over 2 h; meals with incomplete glucose in "
             "[-30, +120] min excluded; meals within 90 min of another meal removed. 'Incomplete' "
             "is not quantified in the paper: max gap 20 min / 15 min edge tolerance are ours."
+        ),
+    },
+    HARMONIZED_CONVENTION: {
+        "baseline_minutes": 30,
+        "min_pre": 2,
+        "min_post": 7,
+        "max_gap_minutes": 20,
+        "edge_minutes": 15,
+        "exclude_prior_meal_minutes": 120,
+        "grid_minutes": 15,
+        "source": (
+            "BetterHealth cross-sensor harmonized convention (metabolic-intelligence v1): score a "
+            "series reduced to a 15-min grid (app.glucose.quality.decimate) so 5-min and 15-min "
+            "sensors yield comparable targets; 30-min median baseline; 120-min prior-meal "
+            "exclusion as in v1. Not comparable in absolute value with v1."
         ),
     },
 }
@@ -233,6 +249,11 @@ def response_profile(rows, meal_at, other_meals=(), convention=CONVENTION, conte
         raise ValueError("Unknown response convention")
     p = CONVENTIONS[convention]
     base = {"convention": convention, "version": RESPONSE_VERSION}
+    if p.get("grid_minutes"):
+        from app.glucose.quality import decimate
+
+        local = _window(rows, meal_at - timedelta(minutes=60), meal_at + timedelta(minutes=150))
+        rows = decimate(local, p["grid_minutes"])
     others = sorted(t for t in other_meals if t != meal_at)
     prior = [t for t in others if t < meal_at]
     minutes_since_previous = (meal_at - prior[-1]).total_seconds() / 60 if prior else None

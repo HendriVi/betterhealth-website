@@ -623,3 +623,137 @@ def test_openapi_lists_precision(setup):
         "/api/v1/precision/challenges/{challenge_id}/record",
     ]:
         assert p in paths
+
+
+def test_individual_only_calibration_without_population_prior(journey):
+    """Learns from the patient's own measured responses only; gated; never forced."""
+    c, h, pid, f = journey["c"], journey["h"], journey["pid"], journey["foods"]
+    body = {
+        "method": "individual-only-v1",
+        "research_reference": "SYNTHETIC research protocol 002",
+        "exclude_low_timestamp_confidence": False,
+    }
+    url = P + f"/precision/patients/{pid}/calibrations"
+    assert c.post(url, headers=h["c"], json=body).status_code == 403  # no research consent
+    consent_research(c, h, pid)
+    assert c.post(url, headers=h["p"], json=body).status_code == 403  # patient role
+    r = c.post(url, headers=h["c"], json=body)
+    assert r.status_code == 201, r.text
+    cal = r.json()
+    assert cal["status"] == "experimental" and cal["method"] == "individual-only-v1"
+    assert cal["n_meals"] == 6 and cal["research_only"] is True
+    unc = c.get(P + f"/precision/patients/{pid}/model-uncertainty", headers=h["c"]).json()
+    assert unc["population_prior_used"] is False
+    assert unc["evaluation"]["methods"]["individual-mean-v1"]["n_predictions"] >= 1
+    patient_view = c.get(url, headers=h["p"]).json()["items"]
+    assert all("evaluation" not in i for i in patient_view)
+    planned = (T0 + timedelta(days=2, hours=23, minutes=55)).isoformat()
+    out = c.post(
+        P + f"/precision/patients/{pid}/prospective-meals",
+        headers=h["c"],
+        json={
+            "mode": "experimental",
+            "planned_at": planned,
+            "alternatives": [
+                {
+                    "label": "bread",
+                    "items": [{"food_id": f["bread"], "grams": 100}],
+                    "preparation": "plain",
+                },
+                {"label": "huge", "items": [{"food_id": f["bread"], "grams": 2000}]},
+            ],
+        },
+    ).json()
+    by = {a["label"]: a for a in out["alternatives"]}
+    bread = by["bread"]["experimental"]
+    assert bread["status"] == "experimental_prediction_available", bread
+    assert bread["interval90"][0] <= bread["estimate"] <= bread["interval90"][1]
+    assert bread["selected_learner"] and "Individual-only" in bread["validation"]
+    assert by["huge"]["experimental"]["status"] == "prediction_abstained"
+    assert "range" in by["huge"]["experimental"]["reason"]
+    assert out["consumed"] is False and out["comparison"]["ranking"] is None
+    export = c.get(P + f"/patients/{pid}/export", headers=h["c"]).json()
+    for row in export["records"]["individual_calibrations"]:
+        assert "state" not in row
+
+
+def test_individual_only_abstains_without_enough_own_data(setup):
+    c, h, ids, _ = setup
+    pid = ids["patient"]
+    consent_research(c, h, pid)
+    r = c.post(
+        P + f"/precision/patients/{pid}/calibrations",
+        headers=h["c"],
+        json={"method": "individual-only-v1", "research_reference": "SYNTHETIC protocol 003"},
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["status"] == "abstained" and "at least 3" in r.json()["reason"]
+
+
+def test_response_quality_and_protocol_design(journey):
+    c, h, pid = journey["c"], journey["h"], journey["pid"]
+    r = c.get(P + f"/precision/patients/{pid}/response-quality", headers=h["c"])
+    assert r.status_code == 200, r.text
+    q = r.json()
+    assert q["version"] == "quality-v1" and len(q["meals"]) == 6
+    for m in q["meals"]:
+        assert m["timestamp"]["confidence"] in {"high", "medium", "low", "unverifiable"}
+        assert isinstance(m["contamination_flags"], list)
+    assert q["sensor"]["observed_median_interval_minutes"] == 5.0
+    assert any(g["n"] == 3 for g in q["reproducibility"]["groups"].values())
+    assert "never changed automatically" in q["notice"]
+    design = P + "/precision/calibration-protocols/design"
+    assert c.post(design, headers=h["p"], json={}).status_code == 403
+    d = c.post(design, headers=h["c"], json={})
+    assert d.status_code == 200, d.text
+    out = d.json()
+    assert len(out["schedule"]["days"]) == 14 and out["schedule"]["structured_meals"] == 6
+    assert out["schedule"]["days"][0]["structured"] == []  # warm-up day
+    assert set(out["alternatives"]["designs"]) >= {"habitual_logging_only", "default"}
+    assert c.post(design, headers=h["c"], json={"days": 40}).status_code == 422
+    too_many = {"days": 7, "contrast_carb_g": [10, 20, 30, 40, 50, 60, 70, 80]}
+    assert c.post(design, headers=h["c"], json=too_many).status_code == 422
+
+
+def test_population_prior_licence_guard(tmp_path, monkeypatch):
+    import json as _json
+
+    from app.core.config import get_settings
+    from app.precision import routes
+
+    target = tmp_path / "precision" / "population-state.json"
+    target.parent.mkdir(parents=True)
+    settings = get_settings()
+    monkeypatch.setattr(settings, "model_artifact_root", str(tmp_path))
+    nc = {"manifest": {"dataset_license": "CC-BY-NC-SA-4.0", "allowed_uses": ["research"]}}
+    target.write_text(_json.dumps(nc))
+    assert routes._population_state() is not None  # development: research use allowed
+    monkeypatch.setattr(settings, "environment", "production")
+    assert routes._population_state() is None
+    commercial = {
+        "manifest": {
+            "dataset_license": "ODC-By-1.0 AND CC-BY-4.0",
+            "allowed_uses": ["research"],
+            "source_datasets": [{"key": "duke", "commercial_use": True}],
+        }
+    }
+    target.write_text(_json.dumps(commercial))
+    assert routes._population_state() is not None
+
+
+def test_committed_commercial_prior_manifest():
+    import json as _json
+    from pathlib import Path
+
+    path = (
+        Path(__file__).resolve().parents[2]
+        / "research/metabolic-intelligence/artifacts/population-prior-duke-but-v1.json"
+    )
+    state = _json.loads(path.read_text())
+    m = state["manifest"]
+    assert m["clinical_use"] is False and m["allowed_uses"] == ["research"]
+    assert {d["key"] for d in m["source_datasets"]} == {"duke", "but"}
+    assert all(d["commercial_use"] for d in m["source_datasets"])
+    assert "cgmacros" in {d["key"] for d in m["excluded_datasets"]}
+    assert "training_patients" not in state
+    assert m["target_convention"] == "iauc-v1-premeal15min-positive-linear-maxgap15"

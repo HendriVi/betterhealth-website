@@ -197,8 +197,11 @@ class CalibrationInput(Strict):
         }
     )
 
-    method: Literal["random-slopes-eb-v1", "ridge-to-population-v1"] = "random-slopes-eb-v1"
+    method: Literal["random-slopes-eb-v1", "ridge-to-population-v1", "individual-only-v1"] = (
+        "random-slopes-eb-v1"
+    )
     research_reference: str = Field(min_length=10, max_length=500)
+    exclude_low_timestamp_confidence: bool = True
 
 
 class MetabolicPsychiatryInput(Strict):
@@ -218,3 +221,32 @@ class MetabolicPsychiatryInput(Strict):
 
     pairs: list[tuple[str, str]] = Field(min_length=1, max_length=12)
     lag_days: int = Field(default=1, ge=0, le=7)
+
+
+class ProtocolDesignInput(Strict):
+    """Overrides for the configurable 14-day calibration protocol (calibration-protocol-v1)."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "days": 14,
+                    "reference_repeats": 2,
+                    "contrast_carb_g": [15, 45, 75],
+                    "include_mixed_macronutrient_contrast": True,
+                    "spacing_instruction": True,
+                }
+            ]
+        }
+    )
+
+    days: int = Field(default=14, ge=7, le=28)
+    warmup_days: int = Field(default=1, ge=0, le=3)
+    reference_challenge_carb_g: float = Field(default=50.0, gt=0, le=150)
+    reference_repeats: int = Field(default=2, ge=0, le=4)
+    contrast_carb_g: list[float] = Field(default_factory=lambda: [15.0, 45.0, 75.0], max_length=8)
+    include_mixed_macronutrient_contrast: bool = True
+    habitual_logging: bool = True
+    habitual_meals_per_day: int = Field(default=3, ge=0, le=8)
+    spacing_instruction: bool = True
+    max_structured_meals_per_day: int = Field(default=1, ge=1, le=2)
