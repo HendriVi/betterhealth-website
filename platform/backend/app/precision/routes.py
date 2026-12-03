@@ -32,7 +32,7 @@ from app.models.entities import (
     Treatment,
 )
 from app.nutrition.composition import composition
-from app.precision import individual, memory, service
+from app.precision import evidence, individual, memory, service
 from app.precision import progress as calibration_info
 from app.precision.models import (
     ChallengeProtocol,
@@ -519,12 +519,12 @@ def prospective(patient_id: UUID, body: ProspectiveInput, user=AUTH, db: Session
     results = []
     for alt in body.alternatives:
         query = _query_meal(db, alt.items, alt.preparation, body.planned_at, body.timezone)
-        evidence = memory.retrieve(query, entries)
+        found = memory.retrieve(query, entries)
         safety = service.allergy_check(db, alt.items, onboarding)
         statuses = []
-        if evidence["measured"]["distribution"]:
+        if found["measured"]["distribution"]:
             statuses.append("measured_evidence_available")
-        if evidence["comparable"]["distribution"]:
+        if found["comparable"]["distribution"]:
             statuses.append("comparable_observed_responses_available")
         estimate = None
         if body.mode == "experimental":
@@ -547,6 +547,14 @@ def prospective(patient_id: UUID, body: ProspectiveInput, user=AUTH, db: Session
             ]
         ):
             statuses.append("insufficient_evidence")
+        observed = evidence.classify_observed(
+            (found["measured"]["distribution"] or {}).get("values") or []
+        )
+        present = [observed["evidence_class"]] if observed["n"] else []
+        if found["comparable"]["distribution"]:
+            present.append(evidence.ESTIMATED)
+        if estimate and estimate.get("status") == "experimental_prediction_available":
+            present.append(evidence.EXPERIMENTAL)
         nutrients = query["nutrients"]
         results.append(
             {
@@ -556,8 +564,10 @@ def prospective(patient_id: UUID, body: ProspectiveInput, user=AUTH, db: Session
                     c for c, v in nutrients.items() if not v["complete"]
                 ),
                 "evidence_status": statuses,
-                "measured": evidence["measured"],
-                "comparable": evidence["comparable"],
+                "evidence_class": present[0] if present else evidence.NONE,
+                "evidence_classes_present": present or [evidence.NONE],
+                "measured": found["measured"],
+                "comparable": found["comparable"],
                 "experimental": estimate,
                 "safety": safety,
                 "substitutions": service.substitutions(
@@ -571,6 +581,7 @@ def prospective(patient_id: UUID, body: ProspectiveInput, user=AUTH, db: Session
     comparison = _compare(results)
     result = {
         "alternatives": results,
+        "evidence_classes": evidence.glossary(),
         "comparison": comparison,
         "consumed": False,
         "mode": body.mode,
@@ -811,12 +822,24 @@ def weekly_plan(patient_id: UUID, body: WeeklyPlanInput, user=AUTH, db: Session 
             403, "Mode C requires research authorization and patient research consent"
         )
     measured = None
-    if body.mode == "B":
+    admitted: set[str] = set()
+    if body.mode in {"B", "C"}:
+        # Observed whole-recipe responses with their evidence class. Mode B admits reliable
+        # ones (opt-in: variable); mode C falls back to reliable ones where the model abstains.
+        admitted = {evidence.OBSERVED_RELIABLE}
+        if body.mode == "B" and body.include_variable_observed_responses:
+            admitted.add(evidence.OBSERVED_VARIABLE)
         _, _, _, entries = memory_entries(db, patient_id)
-        measured = {
-            k: {"n": g["repeat_count"], "mean": g["distribution"]["mean"]}
-            for k, g in memory.summarize(entries).items()
-        }
+        measured = {}
+        for k, g in memory.summarize(entries).items():
+            observed = evidence.classify_observed(g["distribution"]["values"])
+            if observed["evidence_class"] in admitted:
+                measured[k] = {
+                    "n": observed["n"],
+                    "mean": observed["mean"],
+                    "evidence_class": observed["evidence_class"],
+                    "cv_percent": observed.get("cv_percent"),
+                }
     recipes = service.recipes_for_planning(db, user.org_id, measured)
     constraints = body.model_dump(mode="json")
     constraints["excluded_allergens"] = list(
@@ -834,6 +857,8 @@ def weekly_plan(patient_id: UUID, body: WeeklyPlanInput, user=AUTH, db: Session 
     )
     if content["status"] == "infeasible":
         raise HTTPException(422, content["reason"])
+    content["evidence_classes"] = evidence.glossary()
+    content["observed_evidence_admitted"] = sorted(admitted)
     content["medication_considerations"] = considerations
     content["clinician_acknowledged_medications"] = body.medication_acknowledgements
     content["approval"] = "Draft. Patient visibility requires exact-version clinician approval."
@@ -894,6 +919,7 @@ def plan_explanation(plan_id: UUID, user=AUTH, db: Session = DB):
         },
         "excluded_recipes": content.get("excluded_recipes"),
         "response_information_used": content.get("response_information_used"),
+        "response_evidence_by_recipe": content.get("response_evidence_by_recipe"),
         "medication_considerations": content.get("medication_considerations"),
         "uncertainty": content.get("uncertainty"),
     }

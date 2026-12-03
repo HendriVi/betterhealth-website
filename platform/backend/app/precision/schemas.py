@@ -154,6 +154,7 @@ class WeeklyPlanInput(Strict):
     )
 
     mode: Literal["A", "B", "C"] = "A"
+    include_variable_observed_responses: bool = False
     days: int = Field(default=7, ge=1, le=7)
     include_snack: bool = False
     energy_min: float = Field(ge=800, le=6000)

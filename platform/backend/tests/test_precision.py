@@ -198,6 +198,10 @@ def test_prospective_never_records_meal_and_gates_experimental(journey):
     assert "comparable_observed_responses_available" in by["more bread"]["evidence_status"]
     assert by["peanut"]["safety"]["status"] != "ok"
     assert "insufficient_evidence" in by["lentil"]["evidence_status"]
+    assert by["bread"]["evidence_class"] in {"observed_reliable", "observed_variable"}
+    assert by["more bread"]["evidence_class"] == "estimated_from_own_comparable_meals"
+    assert by["lentil"]["evidence_class"] == "no_individual_evidence"
+    assert "experimental_prediction" in out["evidence_classes"]["classes"]
     assert by["bread"]["experimental"] is None
     assert not any("score" in k for a in out["alternatives"] for k in a)
     for s in by["bread"]["substitutions"] or []:
@@ -406,7 +410,25 @@ def test_weekly_plan_modes_and_approval(journey):
         P + f"/precision/patients/{pid}/plans/weekly", headers=h["c"], json={**body, "mode": "B"}
     )
     assert b.status_code == 201, b.text
-    assert b.json()["content"]["mode"] == "measured_response"
+    bc = b.json()["content"]
+    assert bc["mode"] == "measured_response"
+    assert bc["observed_evidence_admitted"] == ["observed_reliable"]
+    assert "observed_single" in bc["evidence_classes"]["classes"]
+    meals_b = [m for d in bc["days"] for m in d["meals"]]
+    assert all(
+        m["evidence_class"] in {"observed_reliable", "no_individual_evidence"} for m in meals_b
+    )
+    assert all(
+        (m["response_information"] == "measured") == (m["evidence_class"] == "observed_reliable")
+        for m in meals_b
+    )
+    wide = {**body, "mode": "B", "include_variable_observed_responses": True}
+    bw = c.post(P + f"/precision/patients/{pid}/plans/weekly", headers=h["c"], json=wide)
+    assert bw.status_code == 201
+    assert bw.json()["content"]["observed_evidence_admitted"] == [
+        "observed_reliable",
+        "observed_variable",
+    ]
     keto = {**body, "strategy": "ketogenic"}
     assert (
         c.post(P + f"/precision/patients/{pid}/plans/weekly", headers=h["c"], json=keto).status_code

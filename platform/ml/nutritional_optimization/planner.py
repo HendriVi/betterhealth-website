@@ -69,25 +69,35 @@ def screen(recipes, constraints):
 
 
 def _response_costs(recipes, mode):
+    """Costs from individual response evidence, plus the evidence class used per recipe.
+
+    Mode B: measured whole-recipe responses (>= 2 repeats; the caller decides which evidence
+    classes are admitted). Mode C: experimental estimates; where the model abstains, a measured
+    response of the identical recipe is used instead (observed evidence, never extrapolated).
+    """
     if mode == "A":
-        return {}, []
-    key = "measured" if mode == "B" else "experimental"
-    known = {}
+        return {}, {}
+    known: dict[str, float] = {}
+    used: dict[str, str] = {}
     for r in recipes:
-        info = (r.get("response") or {}).get(key)
-        if not info:
-            continue
-        if mode == "B" and (info.get("n", 0) < 2 or info.get("mean") is None):
-            continue
-        value = info.get("mean") if mode == "B" else info.get("estimate")
-        if value is not None:
-            known[str(r["id"])] = float(value)
+        response = r.get("response") or {}
+        measured = response.get("measured")
+        if measured and measured.get("n", 0) >= 2 and measured.get("mean") is not None:
+            observed = (float(measured["mean"]), measured.get("evidence_class", "observed"))
+        else:
+            observed = None
+        experimental = response.get("experimental") if mode == "C" else None
+        if experimental and experimental.get("estimate") is not None:
+            known[str(r["id"])] = float(experimental["estimate"])
+            used[str(r["id"])] = "experimental_prediction"
+        elif observed:
+            known[str(r["id"])], used[str(r["id"])] = observed
     if not known:
-        return {}, []
+        return {}, {}
     neutral = median(known.values())
     spread = (max(known.values()) - min(known.values())) or 1.0
     costs = {str(r["id"]): (known.get(str(r["id"]), neutral) - neutral) / spread for r in recipes}
-    return costs, sorted(known)
+    return costs, used
 
 
 def plan_week(
@@ -189,7 +199,7 @@ def plan_week(
                 a, b = x.get((d, slot, rid)), x.get((d + 1, slot, rid))
                 if a is not None and b is not None:
                     m.add(a + b <= 1)
-    costs, measured_ids = _response_costs(eligible, mode)
+    costs, evidence_used = _response_costs(eligible, mode)
     weight = int(constraints.get("response_weight", 200))
     response_term = sum(round(costs.get(k[2], 0) * weight) * var for k, var in x.items())
     m.minimize(sum(deviations) + response_term)
@@ -243,12 +253,13 @@ def plan_week(
                         "nutrients": nutrients,
                         "prep_minutes": r.get("prep_minutes"),
                         "response_information": (
-                            "measured"
-                            if str(r["id"]) in measured_ids and mode == "B"
+                            None
+                            if str(r["id"]) not in evidence_used
                             else "experimental"
-                            if str(r["id"]) in measured_ids and mode == "C"
-                            else None
+                            if evidence_used[str(r["id"])] == "experimental_prediction"
+                            else "measured"
                         ),
+                        "evidence_class": evidence_used.get(str(r["id"]), "no_individual_evidence"),
                     }
                 )
         for c, v in totals.items():
@@ -271,7 +282,8 @@ def plan_week(
         if priced
         else {"total": None, "reason": "Verified prices unavailable for at least one recipe"},
         "excluded_recipes": excluded,
-        "response_information_used": measured_ids if mode != "A" else [],
+        "response_information_used": sorted(evidence_used),
+        "response_evidence_by_recipe": dict(sorted(evidence_used.items())),
         "rationale": [
             "Hard constraints: daily energy band, protein and fiber minimums, carbohydrate maximum, "
             "clinician nutrient bounds, reviewed allergens and documented exclusions.",

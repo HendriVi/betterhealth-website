@@ -244,6 +244,26 @@ def test_planner_hard_constraints_and_modes():
     ]
     b = plan_week(measured, constraints, "B")
     assert b["status"] == "candidate" and b["response_information_used"]
+    # Mode C: experimental estimate where available; reliable observed response where the
+    # model abstains; nothing otherwise.
+    mixed = []
+    for i, r in enumerate(recipes):
+        response: dict = {"experimental": None}
+        if i % 3 == 0:
+            response["experimental"] = {"estimate": 50.0 * (i + 1)}
+        elif i % 3 == 1:
+            response["measured"] = {"n": 2, "mean": 80.0, "evidence_class": "observed_reliable"}
+        mixed.append({**r, "response": response})
+    c = plan_week(mixed, constraints, "C", research_authorization="SYNTHETIC")
+    used = c["response_evidence_by_recipe"]
+    assert set(used.values()) == {"experimental_prediction", "observed_reliable"}
+    for meal in (m for d in c["days"] for m in d["meals"]):
+        expected = used.get(meal["recipe_id"], "no_individual_evidence")
+        assert meal["evidence_class"] == expected
+        if expected == "observed_reliable":
+            assert meal["response_information"] == "measured"
+    single = [{**r, "response": {"measured": {"n": 1, "mean": 10.0}}} for r in recipes]
+    assert plan_week(single, constraints, "B")["response_information_used"] == []
     tight = plan_week(recipes, {**constraints, "protein_min": 500}, "A")
     assert tight["status"] == "infeasible"
 
