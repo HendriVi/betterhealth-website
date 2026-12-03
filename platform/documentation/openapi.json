@@ -15365,7 +15365,7 @@
           "precision nutrition"
         ],
         "summary": "Response Quality",
-        "description": "Timestamp confidence, contamination, sensor metadata and reproducibility (descriptive).",
+        "description": "Timestamp confidence, contamination, sensor metadata and reproducibility (descriptive).\n\nquality-v2 (opt-in) rates flat responses as unverifiable instead of low; it removes most\nfalse alarms on correctly timed meals but loses signal where meals were logged late\n(documentation/metabolic-intelligence-results.md section 13).",
         "operationId": "response_quality_api_v1_precision_patients__patient_id__response_quality_get",
         "security": [
           {
@@ -15391,6 +15391,20 @@
               "type": "boolean",
               "default": false,
               "title": "Exclude Low Timestamp Confidence"
+            }
+          },
+          {
+            "name": "quality_version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "quality-v1",
+                "quality-v2"
+              ],
+              "type": "string",
+              "default": "quality-v1",
+              "title": "Quality Version"
             }
           }
         ],

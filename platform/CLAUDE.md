@@ -41,6 +41,7 @@
   than extrapolate; outputs follow the experimental-output rules above.
 - **Data quality:** timestamp confidence is descriptive; never shift meal times automatically.
   Low-confidence meals stay in learning by default (filtering did not help; see results §5).
+  quality-v1 is the default; quality-v2 is opt-in on `/response-quality` only (results §13).
 - **Data:** do not delete data volumes, `research/raw/` or model artifacts without authorization.
 
 ## Current state

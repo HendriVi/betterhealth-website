@@ -390,6 +390,7 @@ The default reaches the ≥10-response region in which individual learning helpe
 10. quality-v1 rates 32% of correctly timed standardized meals as low timestamp confidence (§10.2).
 11. Standardized meals are poorly reproducible within a person (median CV 44%), and one-replicate personal ranking did not beat the population ranking (§10.3–10.4).
 12. The commercial prior has Spearman 0.00 on Hall 2018 (§10.6).
+13. quality-v2 removed false alarms on timed meals but lost the late-logging signal in BUT; neither timestamp rule set dominates (§13).
 
 ## 9. Limitations
 
@@ -561,3 +562,42 @@ Both decision-rule-1 statistical criteria are met in this replay. It is retrospe
 - Power depends almost entirely on how strongly responses depend on logged meal content in the trial population. The protocol's power claim (p ≈ 0.78) is supported by BUT but would fail for weaker individual effects.
 - Doubling the number of test meals helps when the effect is moderate to large.
 - Recommendation to reviewers: specify **at least 12 scorable test meals** in weeks 11–12, including carbohydrate-varying structured meals, and treat the BUT-based power figure as optimistic.
+
+## 13. quality-v2 timestamp confidence: an opt-in alternative, not a replacement (third session)
+
+Source: `research/metabolic-intelligence/reports/quality-v2.json` (`scripts/quality_v2_evaluate.py`, about 25 s).
+
+**Rules.** quality-v2 changes two quality-v1 rules. Both were motivated by §10.2, so Hall 2018 is the **development** set here and its result is in-sample:
+
+1. A flat response (no clear rise) is rated *unverifiable*, with `response_shape: flat`, instead of *low*. The absence of a rise carries no evidence about timing.
+2. "Rose before the logged time" requires the 0.5 mmol/L threshold crossing, not the walked-back onset, to precede the logged time by more than 5 min.
+
+**Test.** On the free-living datasets the true meal time is unknown. A useful timing flag should therefore mark repeated meals whose responses disagree. Pairs in which either meal is rated low are compared with unflagged pairs by absolute and relative difference, with a participant-bootstrap 95% CI for the ratio. Relative difference is inflated for flat (small) responses, so the absolute difference is the primary metric.
+
+| Dataset (role) | Version | Scorable meals rated low | Flagged pairs | Absolute-difference ratio, flagged/unflagged [95% CI] | Relative-difference ratio |
+|---|---|---|---|---|---|
+| Hall (development, correctly timed) | v1 | 30% | 27 / 60 | 1.01 [0.61, 1.63] | 1.61 [1.17, 2.29] |
+| Hall (development, correctly timed) | v2 | 4.7% | 6 / 60 | 1.02 [0.25, 2.40] | 1.59 [0.87, 2.49] |
+| Duke (test) | v1 | 38% | 27 / 74 | 1.35 [0.55, 2.02] | 1.08 [0.57, 2.55] |
+| Duke (test) | v2 | 9% | 8 / 74 | 1.13 [0.50, 1.81] | 0.77 [0.44, 1.27] |
+| BUT (test; logged after eating) | v1 | 38% | 74 / 146 | **1.95 [1.43, 2.66]** | 1.54 [1.10, 2.17] |
+| BUT (test; logged after eating) | v2 | 14% | 23 / 146 | 1.35 [0.75, 2.32] | 1.09 [0.57, 1.66] |
+| CGMacros* (test) | v1 | 31% | 69 / 201 | 1.06 [0.70, 1.53] | 1.73 [1.35, 2.18] |
+| CGMacros* (test) | v2 | 14% | 26 / 201 | 0.82 [0.51, 1.23] | 1.52 [1.17, 2.05] |
+
+**Findings:**
+
+- **Hall:** v1's low ratings on correctly timed meals carry no information about absolute disagreement (ratio 1.01): they are false alarms. v2 removes most of them (30% → 4.7%), but this is in-sample.
+- **BUT,** where meals were logged after eating so timing errors are real: v1's low ratings do mark discordant repeated meals (1.95 [1.43, 2.66]). v2 loses most of this signal.
+  - A unit test pins the mechanism. When a meal is logged 25 min late, the pre-meal baseline already contains the rise, the crossing falls at −5 min, and v2 rates the meal high while v1 rates it low.
+- **Duke and CGMacros:** neither version discriminates on the absolute metric.
+- **Reproducibility after excluding low-rated meals:** v2 keeps more meals but improves CV less. For example, BUT median CV is 37% with v1 exclusion and 48% with v2 exclusion, against 43% with no exclusion.
+
+**Decision:**
+
+- quality-v1 stays the default everywhere, and learning is unchanged.
+- v2 is available on request (`GET /precision/patients/{id}/response-quality?quality_version=quality-v2`) for reviewers who need fewer false alarms on supervised, correctly timed meals such as calibration challenges.
+- v1 output gains a backward-compatible `response_shape` field (`flat` or `rise`), and the report notice says that low confidence does not prove a wrong time.
+- Neither version is validated as a timing detector. Prospective data with independently recorded meal times would be needed.
+
+\* CGMacros: research-only.

@@ -3,7 +3,27 @@
 Branch `claude/dreamy-galileo-xmbam9`. Source was a ZIP archive whose original Git history is
 not recovered (see `BASELINE.md` for the archive checksum and the baseline test run).
 
-## Second session (2026-12-03): resumed after an environment time limit — latest
+## Third session (2026-12-03): resumed after a second time limit — latest
+
+**Environment check:** the Docker daemon was restarted and the volume is intact (Alembic
+`436d45658528`). The source equals `origin` with a clean tree, and the prior's checksum matches.
+Raw data: Duke 34/34, BUT 133/133, Hall 4/4. The backend reports ready.
+
+**Added: opt-in quality-v2** (results §13)
+- Flat responses are rated unverifiable, and early rises are judged by the threshold crossing.
+- On correctly timed Hall meals, v2 cuts false "low" ratings from 30% to 4.7% (in-sample).
+- On BUT, v2 loses the late-logging signal that v1 has: flagged/unflagged absolute disagreement
+  1.95 [1.43, 2.66] under v1 vs 1.35 (not significant) under v2.
+- v1 remains the default. v2 is available only via `?quality_version=quality-v2`, and v1 output
+  gains `response_shape`.
+
+**Verification (third session)**
+- SQLite: 123 passed, 2 skipped. PostgreSQL 16: 124 passed, 1 skipped.
+- ruff, format and mypy are clean. OpenAPI: 158 paths, 22 under `/precision`.
+- HTTP E2E: 47/47 on the rebuilt image against the preserved database. The backend was left
+  running; the Docker daemon stops at the 2-hour background limit.
+
+## Second session (2026-12-03): resumed after an environment time limit
 
 **Environment check:** the Docker daemon was restarted (reproduction doc §7). The volume
 `betterhealth-backend_backend-postgres-data` and its data are intact (Alembic `436d45658528`).

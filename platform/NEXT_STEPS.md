@@ -17,10 +17,10 @@
 4. **Individual learning.** Re-evaluate on BetterHealth pilot data, especially beyond 40 meals
    (not evaluable in public data), and check interval calibration prospectively before any
    clinician-facing use.
-5. **quality-v1 specificity.** On correctly timed standardized meals, 32% are rated low
-   confidence, mostly flat responses or pre-meal drift (results §10.2). Consider a versioned
-   quality-v2 that separates "no rise" from timing evidence. Validate it on Hall 2018 before
-   adopting it, and do not retune v1 on its evaluation data.
+5. **Timestamp quality.** quality-v2 (opt-in) and v1 trade specificity against late-logging
+   sensitivity, and neither dominates (results §13). Collect independently recorded meal times
+   in the pilot (for example supervised challenges) to validate either rule set before relying on
+   it. Keep v1 as the default until then.
 6. **Sensor switching.** Decide a policy for patients who change sensor type (recalibration is
    recommended; cross-sensor conversion failed).
 7. **Literature still owed.** Full text of Ben-Yacov 2021, Howard 2020 and Wolever 2025; a complete
