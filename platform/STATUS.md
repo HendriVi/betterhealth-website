@@ -3,7 +3,38 @@
 Branch `claude/dreamy-galileo-xmbam9`. Source was a ZIP archive whose original Git history is
 not recovered (see `BASELINE.md` for the archive checksum and the baseline test run).
 
-## Fourth session (2026-12-03): individual learning, calibration and readiness — latest
+## Release candidate `backend-v0.2.0-rc1` (2026-12-03) — latest, frozen
+
+The backend is frozen for integration and prospective evaluation. Release notes:
+`documentation/release-backend-v0.2.0-rc1.md`. Integration guide:
+`documentation/phase5-integration-guide.md`.
+
+**Added for the release**
+- Start-of-meal confirmations:
+  - server-generated receipt time;
+  - supervised (staff-observed) starts;
+  - offline queue with delayed-upload flags;
+  - append-only corrections and links;
+  - future or stale client times rejected;
+  - timing provenance (`meal-timing-v1`) separating verified from self-reported times.
+
+  Migration `067a70208bee` creates tables only.
+- Calibration progress reports missing observations and timestamp verification. Responses are
+  recomputed when delayed CGM data arrive.
+- Study periods and a pseudonymised, consent-filtered research export that separates calibration
+  and evaluation meals and contains no predictions.
+- The full `recommended` 14-day calibration plus evaluation days runs through the API in a test.
+- `scripts/verify_provenance.py`: verified.
+- Security: `cryptography` was upgraded to 50.0.2 after pip-audit advisories. bandit found no
+  medium or high findings, the secret scan is clean, and access-control tests cover the new
+  endpoints.
+
+**Verification:**
+- SQLite: 129 passed, 2 skipped. PostgreSQL: 130 passed, 1 skipped.
+- E2E: 56/56. OpenAPI: 166 paths.
+- Clinical activation stays disabled, and nothing is clinically validated.
+
+## Fourth session (2026-12-03): individual learning, calibration and readiness
 
 quality-v1 is still the default, and all negative findings are kept. Clinical activation stays
 disabled. Readiness assessment: `documentation/backend-readiness-assessment.md`.

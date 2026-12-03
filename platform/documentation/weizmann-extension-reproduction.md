@@ -68,7 +68,7 @@ curl -s http://127.0.0.1:3000/health/ready              # {"status":"ready",...}
 # Synthetic admin; development databases only.
 uv run python scripts/weizmann_e2e.py --print-bootstrap-sql | \
   docker compose -f docker-compose.backend.yml exec -T db psql -q -U betterhealth -d betterhealth
-NO_PROXY=127.0.0.1,localhost uv run python scripts/weizmann_e2e.py   # 50/50 checks
+NO_PROXY=127.0.0.1,localhost uv run python scripts/weizmann_e2e.py   # 56/56 checks
 docker compose -f docker-compose.backend.yml stop        # keeps the named volume
 ```
 
@@ -110,6 +110,12 @@ examples in `documentation/openapi.json`). Regenerate the OpenAPI document and E
 | `GET /patients/{id}/response-quality` | quality-v1 per meal: timestamp confidence, contamination flags, usability, reproducibility. Descriptive; normal patient access and consent rules; `exclude_low_timestamp_confidence` defaults to false; `quality_version` = `quality-v1` (default) or `quality-v2` (opt-in) |
 | `GET /patients/{id}/prospective-evaluation?split_at=` | Pre-specified Primary-2 evaluation of one participant (history before, test after the split). Research consent plus clinical/research role; research-only |
 | `POST /calibration-protocols/design` | Clinician only. calibration-protocol-v1 schedule, expected information (assumed scorable fractions) and alternatives; 422 when infeasible. `preset`: `default` (unchanged) or `recommended` (3 low-fat reference repeats, 7 logging days, independent timestamps; results §15) |
+| `POST /patients/{id}/meal-starts` | Start-of-meal confirmation; the server sets `server_received_at`. `capture_mode` `realtime` or `offline_queue`; optional photo metadata, `challenge_id`, `meal_id`. Future or >14-day-old client times give 422 |
+| `POST /patients/{id}/meal-starts/supervised` | Assigned clinician records a staff-observed start (in person or video call) |
+| `POST /meal-starts/{id}/link`, `/meal-starts/{id}/corrections` | Append-only: each creates a superseding row; superseded rows give 409 |
+| `GET /patients/{id}/meal-starts`, `/patients/{id}/meal-timing` | Active confirmations; timing provenance per meal (`meal-timing-v1`) |
+| `POST/GET /patients/{id}/study-periods` | Study phases; clinician plus research consent; overlaps give 409 |
+| `GET /research/studies/{key}/export` | Administrator or researcher. Pseudonymised, research-consenting participants only, relative times, calibration and evaluation meals separated, no predictions |
 | `GET /patients/{id}/calibration-progress?days=14` | `calibration-progress-v1`: completeness by day, repeated meals with evidence classes, measurement quality, remaining requirements with their basis, and what is not established (results §14). Descriptive; normal patient access |
 | `POST /patients/{id}/calibrations` with `method: individual-only-v1` | Learns only from the patient's own measured responses; no population prior. Abstains below 3 usable responses; estimates carry 90% intervals or abstain |
 
@@ -143,6 +149,13 @@ The Docker daemon runs as a background process and is stopped when the session's
 4. Rebuild the image only after backend code changes (section 5), then run the E2E script.
 5. Research reports in `research/metabolic-intelligence/reports/` are committed; re-run a script only when its inputs or code change.
 
-The fourth-session work (calibration progress, evidence classes, recommended preset, protocol v0.2) adds no script and no migration. Its tests are part of `uv run pytest -q`.
+The fourth-session work (calibration progress, evidence classes, recommended preset, protocol v0.2) adds no script and no migration. The release-candidate work adds migration `067a70208bee` (applied automatically by the container at start), `scripts/verify_provenance.py` and `scripts/make_release_backup.sh`.
+
+```bash
+uv run python scripts/verify_provenance.py            # -> reports/provenance-verification.json; exit 1 on failure
+bash scripts/make_release_backup.sh backend-v0.2.0-rc1 release   # needs the stack running (pg_dump)
+```
+
+Release notes: `documentation/release-backend-v0.2.0-rc1.md`. Integration with Phase 5: `documentation/phase5-integration-guide.md`.
 
 Readiness: `documentation/backend-readiness-assessment.md`. Results: `documentation/metabolic-intelligence-results.md`. Rights: `documentation/metabolic-intelligence-data-rights.md`. Prospective protocol (draft, unapproved): `documentation/prospective-validation-protocol.md`.

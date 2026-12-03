@@ -1,5 +1,10 @@
 # NEXT STEPS
 
+0. **Integration.** Merge with the Phase 5 implementation following
+   `documentation/phase5-integration-guide.md`. Phase 5 was not available here, so its conflicts
+   are not yet known. Resolve Alembic heads with a merge revision, and keep the release tests
+   passing.
+
 1. **Prospective pilot.** Obtain ethics approval, a medical-device/regulatory assessment, registry
    entry and a DPIA for `documentation/prospective-validation-protocol.md` (draft v0.2), and have it
    reviewed by clinicians and a biostatistician. Nothing may start before then. See
@@ -19,10 +24,9 @@
    (not evaluable in public data), and check interval calibration prospectively before any
    clinician-facing use.
 5. **Timestamp quality.** quality-v2 (opt-in) and v1 trade specificity against late-logging
-   sensitivity, and neither dominates (results §13). Keep v1 as the default. Before the pilot,
-   implement the start-of-meal confirmation that protocol v0.2 needs (server receipt time plus
-   photo capture time, linked to the challenge); this is the one backend feature the protocol
-   still lacks. Then validate both rule sets against those timestamps.
+   sensitivity, and neither dominates (results §13). Keep v1 as the default. Start-of-meal
+   confirmations now exist (`meal-timing-v1`); validate both rule sets against verified
+   structured-meal start times from the pilot.
 6. **Sensor switching.** Decide a policy for patients who change sensor type (recalibration is
    recommended; cross-sensor conversion failed).
 7. **Literature still owed.** Full text of Ben-Yacov 2021, Howard 2020 and Wolever 2025; a complete

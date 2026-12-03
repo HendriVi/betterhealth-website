@@ -543,15 +543,14 @@
   },
   {
     "name": "cryptography",
-    "version": "47.0.0",
+    "version": "50.0.2",
     "license_expression": "Apache-2.0 OR BSD-3-Clause",
     "license": null,
     "classifiers": [],
     "homepage": null,
-    "requires_python": ">=3.8, !=3.9.0, !=3.9.1",
+    "requires_python": ">=3.9, !=3.9.0, !=3.9.1",
     "dependencies": [
-      "cffi>=1.14 ; python_full_version == '3.8.*' and platform_python_implementation != 'PyPy'",
-      "cffi>=2.0.0 ; python_full_version >= '3.9' and platform_python_implementation != 'PyPy'",
+      "cffi>=2.0.0 ; platform_python_implementation != 'PyPy'",
       "typing-extensions>=4.13.2 ; python_full_version < '3.11'",
       "bcrypt>=3.1.5 ; extra == 'ssh'"
     ]

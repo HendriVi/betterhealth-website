@@ -31,7 +31,7 @@ app = FastAPI(
         422: {"model": ErrorOutput},
     },
     title="BetterHealth Precision Metabolic Psychiatry API",
-    version="0.1.0",
+    version="0.2.0rc1",
     description="Descriptive research backend. Synthetic development data. Clinical prediction and deployment require explicit activation gates.",
     openapi_url="/api/v1/openapi.json",
     docs_url="/docs",

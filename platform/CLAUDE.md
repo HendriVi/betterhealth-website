@@ -45,6 +45,11 @@
 - **Evidence classes** (`app/precision/evidence.py`): label every response statement. Mode B
   plans use only `observed_reliable` unless explicitly widened; never present an estimate or
   prediction as observed.
+- **Meal timing:** only server receipt times and staff-observed starts are verified
+  (`meal-timing-v1`); client, device and photo times are self-reported. Never shift meal times.
+- **Research export:** pseudonymised, research consent only, no predictions.
+- **Release:** `backend-v0.2.0-rc1` is frozen; integration rules in
+  `documentation/phase5-integration-guide.md`.
 - **Clinical activation** stays disabled until the prospective study and approvals
   (`documentation/backend-readiness-assessment.md` §5).
 - **Data:** do not delete data volumes, `research/raw/` or model artifacts without authorization.

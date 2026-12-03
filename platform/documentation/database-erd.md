@@ -477,6 +477,19 @@ erDiagram
         DATETIME created_at
         CHAR_32 patient_id
     }
+    study_periods {
+        VARCHAR_80 study_key
+        VARCHAR_30 phase
+        DATETIME starts_at
+        DATETIME ends_at
+        VARCHAR_40 arm
+        VARCHAR_30 protocol_preset
+        CHAR_32 recorded_by
+        CHAR_32 supersedes_id
+        CHAR_32 id PK
+        DATETIME created_at
+        CHAR_32 patient_id
+    }
     treatments {
         VARCHAR_100 kind
         DATETIME started_at
@@ -705,85 +718,107 @@ erDiagram
         DATETIME created_at
         CHAR_32 patient_id
     }
+    meal_start_confirmations {
+        DATETIME server_received_at
+        DATETIME reported_start_at
+        DATETIME device_recorded_at
+        VARCHAR_30 capture_mode
+        JSON photo
+        CHAR_32 challenge_id
+        CHAR_32 meal_id
+        CHAR_32 recorded_by
+        DATETIME supervised_start_at
+        CHAR_32 supervised_by
+        DATETIME supervised_recorded_at
+        VARCHAR_30 supervision_mode
+        CHAR_32 supersedes_id
+        TEXT correction_reason
+        CHAR_32 id PK
+        DATETIME created_at
+        CHAR_32 patient_id
+    }
     evidence_studies ||--o{ evidence_estimates : study_id
     foods ||--o{ nutrients : food_id
     organizations ||--o{ recipes : org_id
-    organizations ||--o{ research_cohorts : org_id
     research_datasets ||--o{ research_cohorts : dataset_id
+    organizations ||--o{ research_cohorts : org_id
     organizations ||--o{ users : org_id
     users ||--o{ action_tokens : user_id
-    organizations ||--o{ learning_snapshots : org_id
     users ||--o{ learning_snapshots : actor_id
-    users ||--o{ meal_challenge_protocols : created_by
+    organizations ||--o{ learning_snapshots : org_id
     organizations ||--o{ meal_challenge_protocols : org_id
+    users ||--o{ meal_challenge_protocols : created_by
     users ||--o{ model_versions : approved_by
     users ||--o{ patients : user_id
     organizations ||--o{ patients : org_id
-    recipes ||--o{ recipe_ingredients : recipe_id
     foods ||--o{ recipe_ingredients : food_id
-    users ||--o{ recipe_profiles : reviewed_by
+    recipes ||--o{ recipe_ingredients : recipe_id
     recipes ||--o{ recipe_profiles : recipe_id
+    users ||--o{ recipe_profiles : reviewed_by
     users ||--o{ sessions : user_id
     patients ||--o{ adaptive_meal_states : patient_id
     patients ||--o{ analyses : patient_id
     patients ||--o{ assessments : patient_id
-    users ||--o{ assignments : clinician_id
     patients ||--o{ assignments : patient_id
-    users ||--o{ audit_logs : actor_id
-    organizations ||--o{ audit_logs : org_id
+    users ||--o{ assignments : clinician_id
     patients ||--o{ audit_logs : patient_id
+    organizations ||--o{ audit_logs : org_id
+    users ||--o{ audit_logs : actor_id
     brain_formulations ||--o{ brain_formulations : supersedes_id
     users ||--o{ brain_formulations : author_id
     patients ||--o{ brain_formulations : patient_id
     care_diary ||--o{ care_diary : supersedes_id
-    users ||--o{ care_diary : reviewed_by
     patients ||--o{ care_diary : patient_id
+    users ||--o{ care_diary : reviewed_by
     users ||--o{ care_episodes : owner_id
     patients ||--o{ care_episodes : patient_id
     commerce_offers ||--o{ commerce_checkouts : offer_id
     patients ||--o{ commerce_checkouts : patient_id
-    patients ||--o{ consents : patient_id
     users ||--o{ consents : actor_id
-    users ||--o{ individual_bayesian_beliefs : clinician_id
+    patients ||--o{ consents : patient_id
     patients ||--o{ individual_bayesian_beliefs : patient_id
+    users ||--o{ individual_bayesian_beliefs : clinician_id
+    individual_calibrations ||--o{ individual_calibrations : supersedes_id
     patients ||--o{ individual_calibrations : patient_id
     users ||--o{ individual_calibrations : created_by
-    individual_calibrations ||--o{ individual_calibrations : supersedes_id
     patients ||--o{ jobs : patient_id
     users ||--o{ learning_candidates : approved_by
     organizations ||--o{ learning_candidates : org_id
     learning_snapshots ||--o{ learning_candidates : snapshot_id
-    patients ||--o{ meals : patient_id
     meals ||--o{ meals : supersedes_id
+    patients ||--o{ meals : patient_id
     patients ||--o{ medical_history : patient_id
     users ||--o{ medical_history : verified_by
-    users ||--o{ medications : verified_by
     patients ||--o{ medications : patient_id
+    users ||--o{ medications : verified_by
     patients ||--o{ microbiome_samples : patient_id
     users ||--o{ n_of_1_experiments : clinician_id
     patients ||--o{ n_of_1_experiments : patient_id
-    users ||--o{ nutrition_plans : created_by
     nutrition_plans ||--o{ nutrition_plans : supersedes_id
     patients ||--o{ nutrition_plans : patient_id
-    observations ||--o{ observations : supersedes_id
+    users ||--o{ nutrition_plans : created_by
     patients ||--o{ observations : patient_id
-    patients ||--o{ onboarding : patient_id
+    observations ||--o{ observations : supersedes_id
     users ||--o{ onboarding : verified_by
+    patients ||--o{ onboarding : patient_id
     users ||--o{ prospective_meal_analyses : actor_id
     patients ||--o{ prospective_meal_analyses : patient_id
-    users ||--o{ research_hypotheses : author_id
     patients ||--o{ research_hypotheses : patient_id
     research_hypotheses ||--o{ research_hypotheses : supersedes_id
+    users ||--o{ research_hypotheses : author_id
+    users ||--o{ research_runs : actor_id
     organizations ||--o{ research_runs : org_id
     research_cohorts ||--o{ research_runs : cohort_id
     patients ||--o{ research_runs : patient_id
-    users ||--o{ research_runs : actor_id
     patients ||--o{ sensors : patient_id
-    patients ||--o{ treatments : patient_id
+    study_periods ||--o{ study_periods : supersedes_id
+    users ||--o{ study_periods : recorded_by
+    patients ||--o{ study_periods : patient_id
     users ||--o{ treatments : clinician_id
+    patients ||--o{ treatments : patient_id
     patients ||--o{ uploads : patient_id
-    adaptive_meal_states ||--o{ adaptive_meal_updates : state_id
     meals ||--o{ adaptive_meal_updates : meal_id
+    adaptive_meal_states ||--o{ adaptive_meal_updates : state_id
     patients ||--o{ care_episode_events : patient_id
     users ||--o{ care_episode_events : actor_id
     care_episodes ||--o{ care_episode_events : episode_id
@@ -792,17 +827,17 @@ erDiagram
     patients ||--o{ care_lab_reviews : patient_id
     users ||--o{ clinical_approvals : clinician_id
     nutrition_plans ||--o{ clinical_approvals : plan_id
-    patients ||--o{ commerce_entitlements : patient_id
     commerce_checkouts ||--o{ commerce_entitlements : checkout_id
-    commerce_checkouts ||--o{ diagnostic_orders : checkout_id
+    patients ||--o{ commerce_entitlements : patient_id
     patients ||--o{ diagnostic_orders : patient_id
+    commerce_checkouts ||--o{ diagnostic_orders : checkout_id
     users ||--o{ diagnostic_orders : authorized_by
     commerce_offers ||--o{ diagnostic_orders : offer_id
-    assessments ||--o{ escalations : assessment_id
     users ||--o{ escalations : acknowledged_by
+    assessments ||--o{ escalations : assessment_id
     patients ||--o{ escalations : patient_id
-    observations ||--o{ glucose_readings : observation_id
     sensors ||--o{ glucose_readings : sensor_id
+    observations ||--o{ glucose_readings : observation_id
     observations ||--o{ individual_belief_updates : observation_id
     individual_bayesian_beliefs ||--o{ individual_belief_updates : belief_id
     observations ||--o{ lab_results : observation_id
@@ -810,35 +845,41 @@ erDiagram
     patients ||--o{ learning_members : patient_id
     learning_snapshots ||--o{ learning_members : snapshot_id
     users ||--o{ meal_challenges : authorized_by
-    patients ||--o{ meal_challenges : patient_id
-    meal_challenge_protocols ||--o{ meal_challenges : protocol_id
     care_episodes ||--o{ meal_challenges : episode_id
+    patients ||--o{ meal_challenges : patient_id
     meals ||--o{ meal_challenges : meal_id
-    foods ||--o{ meal_items : food_id
+    meal_challenge_protocols ||--o{ meal_challenges : protocol_id
     meals ||--o{ meal_items : meal_id
+    foods ||--o{ meal_items : food_id
     meals ||--o{ meal_response_records : meal_id
     patients ||--o{ meal_response_records : patient_id
     microbiome_samples ||--o{ microbiome_features : sample_id
-    learning_candidates ||--o{ model_deployments : previous_id
-    users ||--o{ model_deployments : actor_id
-    learning_candidates ||--o{ model_deployments : candidate_id
     organizations ||--o{ model_deployments : org_id
+    users ||--o{ model_deployments : actor_id
+    learning_candidates ||--o{ model_deployments : previous_id
+    learning_candidates ||--o{ model_deployments : candidate_id
     learning_candidates ||--o{ model_drift_events : candidate_id
     organizations ||--o{ model_drift_events : org_id
     patients ||--o{ neuro_recordings : patient_id
     uploads ||--o{ neuro_recordings : raw_upload_id
     users ||--o{ neuro_recordings : reviewed_by
-    observations ||--o{ outcomes : observation_id
     patients ||--o{ outcomes : patient_id
     treatments ||--o{ outcomes : treatment_id
+    observations ||--o{ outcomes : observation_id
+    patients ||--o{ predictions : patient_id
     meals ||--o{ predictions : meal_id
     model_versions ||--o{ predictions : model_id
-    patients ||--o{ predictions : patient_id
+    users ||--o{ research_recommendations : author_id
+    users ||--o{ research_recommendations : reviewed_by
     research_runs ||--o{ research_recommendations : run_id
     patients ||--o{ research_recommendations : patient_id
-    users ||--o{ research_recommendations : reviewed_by
-    users ||--o{ research_recommendations : author_id
-    patients ||--o{ diagnostic_order_events : patient_id
     diagnostic_orders ||--o{ diagnostic_order_events : order_id
     users ||--o{ diagnostic_order_events : actor_id
+    patients ||--o{ diagnostic_order_events : patient_id
+    meals ||--o{ meal_start_confirmations : meal_id
+    meal_start_confirmations ||--o{ meal_start_confirmations : supersedes_id
+    users ||--o{ meal_start_confirmations : recorded_by
+    users ||--o{ meal_start_confirmations : supervised_by
+    meal_challenges ||--o{ meal_start_confirmations : challenge_id
+    patients ||--o{ meal_start_confirmations : patient_id
 ```

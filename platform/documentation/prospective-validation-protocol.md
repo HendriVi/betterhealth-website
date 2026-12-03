@@ -187,9 +187,12 @@ These decide product use after the study:
 | Plans and approval | `/precision/patients/{id}/plans/weekly` (modes A, B; meals labelled with evidence classes), `/nutrition/plans/{id}/approve` |
 | Pre-specified per-participant Primary-2 evaluation | `GET /api/v1/precision/patients/{id}/prospective-evaluation?split_at=` (research consent plus clinical/research role); aggregate with `ml/individual/prospective_analysis.primary2` |
 | Outcomes, questionnaires, progress | Existing assessment, laboratory and `/precision/patients/{id}/progress` and `/report` endpoints |
+| Start-of-meal confirmation (server receipt time, self-reported and device times, photo metadata); staff-observed starts; corrections | `POST /patients/{id}/meal-starts`, `/meal-starts/supervised`, `/meal-starts/{id}/link`, `/meal-starts/{id}/corrections`; timing provenance via `GET /patients/{id}/meal-timing` (`meal-timing-v1`) |
+| Study phases (calibration, intervention, evaluation, follow-up) | `POST/GET /patients/{id}/study-periods` |
+| Pseudonymised study export, calibration and evaluation meals separated, no predictions | `GET /api/v1/precision/research/studies/{study_key}/export` (administrator or researcher role; research-consenting participants only) |
 
-**Not yet implemented** (needed before the study):
-- A dedicated start-of-meal confirmation with server receipt time and photo capture time. Today, `/challenges/{id}/record` links a logged meal whose time is supplied by the client.
+**Not yet implemented:**
+- Storage of the meal photo itself. Only its metadata is recorded (capture time, optional SHA-256), and the capture time is device-supplied, so it is not independently verified.
 - Questionnaire scheduling and reminders.
 
 ## 11. Changes from v0.1

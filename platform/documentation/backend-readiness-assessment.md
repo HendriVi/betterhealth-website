@@ -1,14 +1,16 @@
 # Backend readiness assessment: precision nutrition and individual metabolic learning
 
-**Date:** 2026-12-03 (fourth session). **Scope:** the backend under `platform/` on branch `claude/dreamy-galileo-xmbam9`; the frontend was not developed or assessed.
+**Date:** 2026-12-03 (fourth session; updated for release candidate `backend-v0.2.0-rc1`). **Scope:** the backend under `platform/` on branch `claude/dreamy-galileo-xmbam9`; the frontend was not developed or assessed.
 
 **Overall verdict.** The backend is a tested **research and pilot-preparation platform**. It is not production-ready, has no regulatory approval, and has shown no clinical efficacy. Clinical activation is **disabled** (`clinical_activation: false` at `/health/ready`; enabling it requires a review reference by configuration). It must stay disabled until the prospective study (`documentation/prospective-validation-protocol.md`, draft v0.2) and the approvals in section 4 are complete.
 
 **Evidence for this assessment:**
-- Tests: SQLite 126 passed, 2 skipped. PostgreSQL 16: 127 passed, 1 skipped.
+- Tests: SQLite 129 passed, 2 skipped. PostgreSQL 16: 130 passed, 1 skipped (including migration tests).
+- Security: pip-audit found no known vulnerabilities (after upgrading `cryptography` to 50.0.2); bandit found no medium or high findings (3 low); the source secret scan is clean; access-control tests cover the new endpoints.
+- Provenance: `scripts/verify_provenance.py` reports `verified`.
 - ruff, format and mypy are clean.
-- HTTP E2E: 50/50 checks against the rebuilt backend-only container stack, on the preserved development database.
-- OpenAPI: 159 paths, 23 under `/api/v1/precision`.
+- HTTP E2E: 56/56 checks against the rebuilt backend-only container stack, on the preserved development database.
+- OpenAPI: 166 paths, 30 under `/api/v1/precision`. Alembic head: `067a70208bee`.
 - All of this was run on synthetic accounts and public research data. No real client data has passed through the system.
 
 ## 1. Completed functionality (tested; descriptive or rule-based)
@@ -22,6 +24,9 @@ These features use measured data and fixed rules. They make no prediction. "Comp
 | Data quality | Timestamp confidence (quality-v1 default; quality-v2 opt-in), contamination flags, sensor metadata, usability; never changes meal times | `/patients/{id}/response-quality` |
 | Calibration progress | Completeness by day, repeated meals, measurement quality, remaining requirements with their evidence basis, items not established | `/patients/{id}/calibration-progress` (`calibration-progress-v1`) |
 | Clinical prerequisites | Verified intake, CGM coverage, labs, medication review, standardized challenges | `/patients/{id}/calibration` |
+| Meal timing provenance | Server-generated receipt time for start-of-meal confirmations; staff-observed (supervised) starts; offline queue with delayed-upload flags; append-only corrections; rejection of future or stale client times; classes verified versus self-reported (`meal-timing-v1`) | `/patients/{id}/meal-starts…`, `/patients/{id}/meal-timing` |
+| Missing and late data | CGM gaps and days without readings, unscored meals and overdue structured meals reported, never imputed; responses recomputed automatically when delayed CGM arrives | `/patients/{id}/calibration-progress` |
+| Prospective-study support | Study periods; pseudonymised, consent-filtered export separating calibration and evaluation meals; full 14-day protocol exercised through the API in a test | `/patients/{id}/study-periods`, `/research/studies/{key}/export` |
 | Calibration protocol design | 14-day schedule, `default` and `recommended` presets, expected information with assumption basis | `POST /calibration-protocols/design` |
 | Standardized challenges | Clinician protocols, eligibility review, recording (±5% composition), invalidation, repeatability | `/challenge-protocols`, `/challenges/…` |
 | Prospective meal comparison | Measured, comparable and (gated) experimental evidence per alternative; no score, no ranking; never records a meal | `POST /patients/{id}/prospective-meals` |
@@ -69,7 +74,7 @@ The full list is in results §8 (items 1–15). The main points:
 | Trial registry entry, DPIA, controller/processor agreements | Study start | Not done |
 | Clinician and biostatistician review of protocol v0.2 | Study start | Not done |
 | CGM data integration with a commercial provider | Real-world data intake | Only CSV import and a Nightscout adapter exist; no commercial CGM agreement or tested live integration |
-| Start-of-meal confirmation with server receipt time and photo capture time | Independent timestamps (protocol v0.2) | **Not implemented**; listed in protocol §10 |
+| Meal photo storage and a verified capture time | Corroborating structured-meal timing | Photo metadata only (device-supplied); server receipt and staff-observed times are the verified clocks |
 | Allergen review of the Swiss V7.1 foods used in planning | Automatic planning | Incomplete; planning stays blocked for unreviewed foods |
 | Security programme (penetration test, threat model, secret manager, key rotation, separate DB roles) | Handling real data | Open items in `security-and-regulatory-readiness.md` |
 | Commercially licensed training data beyond Duke, BUT and Hall | Any population model | None found; HPP/Weizmann/DayTwo not accessed; Shanghai has no licence; CGMacros is non-commercial |
