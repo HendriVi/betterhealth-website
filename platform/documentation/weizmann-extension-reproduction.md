@@ -1,0 +1,112 @@
+# Weizmann extension — reproduction
+
+All commands run from `platform/`. Python 3.12 and uv are required. Use `UV_SYSTEM_CERTS=1` (not the
+deprecated `UV_NATIVE_TLS`) behind a TLS-inspecting proxy.
+
+## 1. Environment
+
+```bash
+uv sync --frozen --extra ml --extra research --extra neuro   # full research/test environment
+export PYTHONPATH=backend:.
+```
+
+- The API itself needs only the core dependencies; see section 6.
+- With only the `ml` extra, test collection fails (`networkx` missing). This is a pre-existing
+  baseline finding.
+
+## 2. Tests and static checks
+
+```bash
+uv run ruff check backend ml scripts && uv run ruff format --check backend ml scripts
+uv run mypy backend/app ml scripts
+uv run pytest -q                                            # SQLite: 101 passed, 2 skipped
+TEST_DATABASE_URL=postgresql+psycopg://USER:PASS@localhost/bh_test uv run pytest -q
+                                                            # PostgreSQL 16: 102 passed, 1 skipped
+```
+
+- The test database name must contain `test`.
+- Do not run two suites against the same database at the same time.
+- The single PostgreSQL skip and the two SQLite skips are the absent offline model artifact and
+  SQLite-only conditions recorded in `BASELINE.md`.
+
+## 3. Data (not redistributed; `research/raw/` is gitignored)
+
+| Dataset | Command | Verification |
+|---|---|---|
+| Duke BIG IDEAs 1.1.3, BUT CGM 1.0.0 | `uv run python scripts/research_download_cgm.py` | PhysioNet SHA256SUMS (34 + 133 files) |
+| CGMacros 1.0.0 | `uv run python scripts/weizmann_download_cgmacros.py` | archive SHA-256 `05c8b0e6…` from SHA256SUMS; licence from the PhysioNet licence page because the S3 LICENSE.txt mirror is empty |
+| Swiss FSVO V7.1 | manual download from naehrwertdaten.ch, then `scripts/import_swiss.py WORKBOOK --version 7.1 --mapping documentation/swiss-v7.1-mapping.json` | SHA-256 `323bae2e…` (identical to Phase 4) |
+
+- **Shanghai:** the download script deliberately stops with "Shanghai release or rights changed".
+  This is a guard, not a bug.
+- **CGMacros:** CC BY-NC-SA 4.0. Use is non-commercial research only. Do not build deployable
+  artifacts from it. Meal photographs are not extracted.
+
+## 4. Scientific evaluation
+
+```bash
+uv run python scripts/weizmann_evaluate.py            # about 2.5 min on 4 CPUs; --quick for a smoke run
+uv run python scripts/weizmann_synthetic_validation.py --n 100
+uv run python scripts/weizmann_synthetic_validation.py --n 1000 --out /tmp/synthetic-1000.json   # about 3 min
+uv run python scripts/weizmann_update_ledger.py       # idempotent
+```
+
+- Outputs go to `research/weizmann/reports/*.json`. They contain aggregate metrics only.
+- Seeds are fixed (7 for evaluation, 2026 for journeys). Hyperparameters are fixed in the scripts.
+- Re-running gives identical numbers on the same library versions.
+- CatBoost writes `catboost_info/` (gitignored). Delete it afterwards.
+
+## 5. Backend-only container stack and HTTP acceptance
+
+```bash
+# Behind a TLS-inspecting proxy, pass its CA as a build secret.
+DOCKER_BUILDKIT=1 docker build --network host -f Dockerfile.backend \
+  --secret id=proxy_ca,src=/path/to/ca.crt -t betterhealth-backend-api:dev .
+docker compose -f docker-compose.backend.yml up -d --no-build
+curl -s http://127.0.0.1:3000/health/ready              # {"status":"ready",...}
+
+# Synthetic admin; development databases only.
+uv run python scripts/weizmann_e2e.py --print-bootstrap-sql | \
+  docker compose -f docker-compose.backend.yml exec -T db psql -q -U betterhealth -d betterhealth
+NO_PROXY=127.0.0.1,localhost uv run python scripts/weizmann_e2e.py   # 38/38 checks
+docker compose -f docker-compose.backend.yml stop        # keeps the named volume
+```
+
+- **Image:** about 1.5 GB. It contains no Node, GPU, CatBoost, XGBoost, PyMC or MNE.
+- **Ports:** bind to 127.0.0.1 only.
+- **Credentials:** development-only placeholders that production settings reject.
+- **Volume:** the stack uses its own volume (`backend-postgres-data`). Never pass `-v` to `down`
+  unless you intend to delete it.
+- **Re-runs:** the E2E script tags every account and food per run, so it can be repeated against the
+  same database.
+
+## 6. API surface
+
+All new endpoints are under `/api/v1/precision` (OpenAPI tag "precision nutrition", with request
+examples in `documentation/openapi.json`). Regenerate the OpenAPI document and ERD with
+`uv run python scripts/generate_artifacts.py`.
+
+| Endpoint | Purpose |
+|---|---|
+| `POST/GET /challenge-protocols` | Clinician-configured standardized meals |
+| `POST /patients/{id}/challenges` | Schedule a challenge (eligibility-reviewed) |
+| `GET /patients/{id}/challenges` | Challenges and repeatability |
+| `POST /challenges/{id}/record`, `/invalidate` | Record or invalidate a challenge |
+| `GET /patients/{id}/calibration?days=14` | Measured completeness; never imputes |
+| `GET /patients/{id}/responses?convention=` | Measured responses, groups, ICC |
+| `GET .../responses/{meal}/sensitivity` | Clinician only |
+| `POST /patients/{id}/comparable-meals` | Comparable-meal retrieval |
+| `POST /patients/{id}/prospective-meals` | Never records a meal; statuses: measured / comparable / experimental / insufficient / out-of-distribution / abstained |
+| `GET /patients/{id}/nutrient-targets` | Conventional; needs clinician confirmation |
+| `POST /recipes/{id}/profile` | Recipe slot and preparation metadata |
+| `POST /patients/{id}/plans/weekly` | Modes A/B/C; mode C is a non-approvable `research_draft` |
+| `GET /plans/{id}/explanation` | Plan rationale and constraints |
+| `POST/GET /patients/{id}/calibrations` | Research consent and clinical/research role required |
+| `GET /patients/{id}/model-uncertainty` | Uncertainty of the experimental calibration |
+| `GET /patients/{id}/progress` | Descriptive monitoring |
+| `GET /patients/{id}/report` | Longitudinal report |
+| `POST /patients/{id}/metabolic-psychiatry` | Exploratory, BH-corrected, no decisions |
+| `GET /research/{report}` | Read-only aggregate reports |
+
+Plan approval stays on the existing `POST /api/v1/nutrition/plans/{id}/approve`, which accepts only
+status `draft` (exact version).

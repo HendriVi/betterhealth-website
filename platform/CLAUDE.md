@@ -1,0 +1,41 @@
+# Notes for future sessions
+
+## Commands
+
+- **Working directory:** run from `platform/`, with `export UV_SYSTEM_CERTS=1` and
+  `PYTHONPATH=backend:.`.
+- **Tests:** `uv run pytest -q`. For PostgreSQL, set `TEST_DATABASE_URL`; the database name must
+  contain `test`. Never run two suites against the same database at once.
+- **Checks:** `uv run ruff check backend ml scripts`, `uv run mypy backend/app ml scripts`.
+- **Artifacts:** after changing the API or models, run
+  `uv run python scripts/generate_artifacts.py` to regenerate OpenAPI and the ERD.
+- **Migrations:** `uv run alembic upgrade head` (alembic.ini is in `platform/`).
+- **Full workflow:** see `documentation/weizmann-extension-reproduction.md`.
+
+## Rules carried by this codebase
+
+- **Datasets**
+  - Never link people across datasets.
+  - CGMacros outputs are research-only (CC BY-NC-SA 4.0).
+- **Experimental outputs**
+  - Require research consent plus a clinical or research role.
+  - Never reach patients.
+  - Are withheld from clinical exports.
+- **Planning**
+  - Allergen status must be reviewed before automatic planning.
+  - Ketogenic plans need explicit authorization.
+  - Mode C plans are `research_draft` and cannot be approved.
+- **Prospective meal comparison**
+  - Never records meals.
+  - Gives no numeric meal score and no ranking.
+- **Metabolic-psychiatry view:** exploratory only; no composite scores and no decisions.
+- **Response convention:** keep `iauc-v1-premeal15min-positive-linear-maxgap15` byte-compatible;
+  add new conventions alongside it.
+- **Reporting**
+  - Report failed hypotheses.
+  - Do not claim clinical efficacy or production readiness.
+- **Data:** do not delete data volumes, `research/raw/` or model artifacts without authorization.
+
+## Current state
+
+See `STATUS.md` and `NEXT_STEPS.md`.
