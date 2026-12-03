@@ -857,3 +857,55 @@ def test_evidence_classification():
     assert evidence.classify_observed([100, 110])["evidence_class"] == "observed_reliable"
     assert evidence.classify_observed([50, 150])["evidence_class"] == "observed_variable"
     assert evidence.classify_observed([0, 0])["evidence_class"] == "observed_variable"
+
+
+def test_meal_start_and_study_access_control(journey):
+    c, h, pid = journey["c"], journey["h"], journey["pid"]
+    url = P + f"/precision/patients/{pid}/meal-starts"
+    for who in ("a", "u"):  # other organization; unassigned clinician
+        assert c.post(url, headers=h[who], json={}).status_code == 404
+        assert (
+            c.get(P + f"/precision/patients/{pid}/meal-timing", headers=h[who]).status_code == 404
+        )
+    r = c.post(url, headers=h["p"], json={})
+    assert r.status_code == 201
+    conf = r.json()
+    assert conf["verification"]["class"] == "verified_server_receipt"
+    # the client cannot set the server receipt time
+    bad = c.post(url, headers=h["p"], json={"server_received_at": "2020-01-01T00:00:00Z"})
+    assert bad.status_code == 422
+    naive = c.post(
+        url,
+        headers=h["p"],
+        json={"capture_mode": "offline_queue", "reported_start_at": "2026-03-02T08:00:00"},
+    )
+    assert naive.status_code == 422
+    sup = P + f"/precision/patients/{pid}/meal-starts/supervised"
+    body = {"observed_start_at": conf["server_received_at"], "mode": "in_person"}
+    assert c.post(sup, headers=h["p"], json=body).status_code == 403  # patients cannot supervise
+    assert c.post(sup, headers=h["a"], json=body).status_code == 404
+    assert (
+        c.post(
+            P + f"/precision/meal-starts/{conf['id']}/corrections",
+            headers=h["a"],
+            json={"reported_start_at": conf["server_received_at"], "reason": "x" * 5},
+        ).status_code
+        == 404
+    )
+    period = {
+        "study_key": "access-test",
+        "phase": "calibration",
+        "starts_at": "2026-03-01T00:00:00+00:00",
+        "ends_at": "2026-03-15T00:00:00+00:00",
+    }
+    sp = P + f"/precision/patients/{pid}/study-periods"
+    assert c.post(sp, headers=h["c"], json=period).status_code == 403  # no research consent
+    consent_research(c, h, pid)
+    assert c.post(sp, headers=h["p"], json=period).status_code == 403  # patient role
+    assert c.post(sp, headers=h["a"], json=period).status_code == 404
+    reversed_period = {**period, "ends_at": "2026-02-01T00:00:00+00:00"}
+    assert c.post(sp, headers=h["c"], json=reversed_period).status_code == 422
+    assert c.post(sp, headers=h["c"], json=period).status_code == 201
+    export = P + "/precision/research/studies/access-test/export"
+    for who in ("p", "c", "a", "u"):
+        assert c.get(export, headers=h[who]).status_code == 403
