@@ -5,7 +5,8 @@
 #
 # Contents of <output-dir>/betterhealth-backend-<tag>.tar.gz:
 #   source/      git bundle (full history of the release branch and tag) + source archive
-#   database/    pg_dump of the backend-only development database (synthetic data only)
+#   database/    dumps of the backend-only development database (synthetic data only): custom
+#                format (pg_restore, same or newer major version) and plain SQL (psql, any version)
 #   datasets/    raw files of the commercially licensed datasets (Duke ODC-By 1.0, BUT CC BY 4.0,
 #                Hall 2018 CC BY 4.0) with licence and checksum files. Excluded: CGMacros
 #                (CC BY-NC-SA, non-commercial) and the Swiss FSVO workbook (not redistributed by
@@ -20,6 +21,10 @@ TAG=${1:?usage: make_release_backup.sh <git-tag> [output-dir]}
 OUT=${2:-release}
 cd "$(dirname "$0")/.."
 git rev-parse --verify --quiet "refs/tags/$TAG" >/dev/null || { echo "unknown tag $TAG" >&2; exit 1; }
+if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
+  echo "shallow clone: run 'git fetch --unshallow origin' first (the bundle needs full history)" >&2
+  exit 1
+fi
 NAME="betterhealth-backend-$TAG"
 STAGE="$OUT/$NAME"
 rm -rf "$STAGE"
@@ -33,6 +38,11 @@ git archive --format=tar.gz --prefix="platform/" -o "$STAGE/source/platform-$TAG
 # Database: custom-format dump of the development database (synthetic accounts and data only).
 docker compose -f docker-compose.backend.yml exec -T db \
   pg_dump -Fc -U betterhealth betterhealth > "$STAGE/database/betterhealth-dev.dump"
+# Plain SQL as well: restorable with psql of any PostgreSQL version.
+docker compose -f docker-compose.backend.yml exec -T db \
+  pg_dump -Fp --no-owner -U betterhealth betterhealth | gzip -9 > "$STAGE/database/betterhealth-dev.sql.gz"
+docker compose -f docker-compose.backend.yml exec -T db pg_dump --version \
+  > "$STAGE/database/pg_dump_version.txt"
 docker compose -f docker-compose.backend.yml exec -T db \
   psql -q -U betterhealth -d betterhealth -tAc "select version_num from alembic_version" \
   > "$STAGE/database/alembic_version.txt"
@@ -66,6 +76,9 @@ Not clinically validated; clinical activation is disabled.
    (\`documentation/weizmann-extension-reproduction.md\` section 5), then into a fresh volume:
    \`docker compose -f docker-compose.backend.yml exec -T db pg_restore --clean --if-exists
    -U betterhealth -d betterhealth < database/betterhealth-dev.dump\`.
+   The custom-format dump needs pg_restore $(cut -d' ' -f3 "$STAGE/database/pg_dump_version.txt") or newer
+   (the container's own). With another PostgreSQL version, use the plain SQL dump instead:
+   \`gunzip -c database/betterhealth-dev.sql.gz | psql -d <empty database>\`.
    Expected Alembic version: $(cat "$STAGE/database/alembic_version.txt").
 7. Tests: \`uv run pytest -q\`; acceptance: \`scripts/weizmann_e2e.py\`.
 
