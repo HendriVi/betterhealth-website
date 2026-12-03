@@ -1344,6 +1344,56 @@ def response_quality(
     return report
 
 
+@router.get("/patients/{patient_id}/prospective-evaluation")
+@plain_result
+def prospective_evaluation(
+    patient_id: UUID,
+    split_at: datetime,
+    user=AUTH,
+    db: Session = DB,
+):
+    """Pre-specified per-participant prospective evaluation (protocol draft v0.1, Primary 2).
+
+    History = this patient's usable measured responses before `split_at`; test = those after it,
+    predicted sequentially. Research-only: requires research consent and a clinical/research role.
+    """
+    from datetime import UTC
+
+    from ml.individual import prospective_analysis
+
+    patient_access(db, user, patient_id)
+    if not experimental_allowed(db, user, patient_id):
+        raise HTTPException(
+            403, "Prospective evaluation requires a clinical/research role and research consent"
+        )
+    readings, _, records, _ = memory_entries(db, patient_id)
+    providers, sensors = _quality_inputs(db, patient_id)
+    rows, excluded = individual.history(readings, records, providers, sensors)
+    db.commit()
+
+    def aware(value: datetime) -> datetime:
+        return value if value.tzinfo else value.replace(tzinfo=UTC)
+
+    split = aware(split_at)
+    history = [r for r in rows if aware(datetime.fromisoformat(r["measured_at"])) < split]
+    test = [r for r in rows if aware(datetime.fromisoformat(r["measured_at"])) >= split]
+    result = {
+        "version": prospective_analysis.VERSION,
+        "learner": prospective_analysis.PRIMARY_LEARNER,
+        "reference": prospective_analysis.REFERENCE,
+        "split_at": split.isoformat(),
+        "excluded_from_learning": excluded,
+        "classification": "research_only_not_for_clinical_use",
+    }
+    if not test:
+        return {**result, "status": "no_test_meals", "n_history": len(history)}
+    return {
+        **result,
+        "status": "evaluated",
+        **prospective_analysis.evaluate_participant(history, test),
+    }
+
+
 @router.post("/calibration-protocols/design")
 @plain_result
 def design_calibration_protocol(body: ProtocolDesignInput, user=AUTH):

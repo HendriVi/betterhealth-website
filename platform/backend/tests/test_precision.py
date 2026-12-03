@@ -715,6 +715,26 @@ def test_response_quality_and_protocol_design(journey):
     assert c.post(design, headers=h["c"], json=too_many).status_code == 422
 
 
+def test_prospective_evaluation_endpoint(journey):
+    c, h, pid = journey["c"], journey["h"], journey["pid"]
+    q = c.get(P + f"/precision/patients/{pid}/response-quality", headers=h["c"]).json()
+    times = sorted(m["consumed_at"] for m in q["meals"])
+    url = P + f"/precision/patients/{pid}/prospective-evaluation"
+    params = {"split_at": times[3]}
+    assert c.get(url, headers=h["c"], params=params).status_code == 403  # no research consent
+    consent_research(c, h, pid)
+    assert c.get(url, headers=h["p"], params=params).status_code == 403  # patient role
+    r = c.get(url, headers=h["c"], params=params)
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["version"] == "prospective-sap-v0.1"
+    assert out["classification"] == "research_only_not_for_clinical_use"
+    assert out["status"] == "evaluated" and out["n_test"] + out["n_history"] <= 6
+    assert out["n_test"] >= 1 and out["n_answered"] <= out["n_test"]
+    late = c.get(url, headers=h["c"], params={"split_at": "2100-01-01T00:00:00Z"}).json()
+    assert late["status"] == "no_test_meals"
+
+
 def test_population_prior_licence_guard(tmp_path, monkeypatch):
     import json as _json
 

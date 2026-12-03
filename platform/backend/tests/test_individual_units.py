@@ -229,3 +229,47 @@ def test_protocol_reports_assumption_basis():
     for key, entry in basis.items():
         if key in protocol.DEFAULTS["expected_scorable_fraction"]:
             assert entry["value"] == protocol.DEFAULTS["expected_scorable_fraction"][key]
+
+
+def test_prospective_analysis_statistics():
+    from ml.individual import prospective_analysis as pa
+
+    table = pa.power_table()
+    assert table["30"]["critical_value"] == 20 and table["45"]["critical_value"] == 29
+    assert abs(table["30"]["0.78"] - 0.95) < 0.01 and abs(table["45"]["0.7"] - 0.84) < 0.01
+    assert pa.sign_test_p(20, 30) <= 0.05 < pa.sign_test_p(19, 30)
+    lo, hi = pa.wilson(30, 40)
+    assert 0.59 < lo < 0.61 and 0.85 < hi < 0.87
+    assert pa.feasibility(40, 30, 31)["completion"]["proportion"] == 0.75
+
+
+def test_prospective_evaluation_participant_and_primary2():
+    import numpy as np
+
+    from ml.individual import prospective_analysis as pa
+
+    rng = np.random.default_rng(3)
+
+    def row(c):
+        return {
+            "y": 40 + 2.0 * c + rng.normal(0, 5),
+            "carbohydrate": c,
+            "fat": 10.0,
+            "protein": 15.0,
+            "fiber": 3.0,
+            "baseline_glucose": 5.4,
+            "key": None,
+        }
+
+    parts = []
+    for _ in range(12):
+        hist = [row(float(c)) for c in rng.uniform(10, 90, 15)]
+        test = [row(float(c)) for c in rng.uniform(10, 90, 6)]
+        parts.append(pa.evaluate_participant(hist, test))
+    assert all(p["evaluable"] and p["n_paired"] == 6 for p in parts)
+    res = pa.primary2(parts, reps=200)
+    # Strong carbohydrate dependence: the learner must beat the own mean for everyone.
+    assert res["n_benefit"] == 12 and res["decision_rule_1"]["primary_met"]
+    empty = pa.evaluate_participant([], [row(50.0)])
+    assert not empty["evaluable"] and empty["abstention_rate"] == 1.0
+    assert pa.primary2([empty])["n_evaluable"] == 0
