@@ -23,6 +23,15 @@ rc2 is a maintenance release with the same API, schema (`067a70208bee`) and scie
 - ruff, format, mypy and the secret scan are clean. pip-audit is clean; bandit found 0 medium or high findings.
 - Provenance: verified.
 
+**Private backup (built from the rc2 tag, 2026-12-04).** The file is `release/betterhealth-backend-backend-v0.2.0-rc2.tar.gz` (24 MB, git-ignored, never published), with SHA-256 `2e249987d2429ab09ecb6e0074d5c48f9cf14cc4cb54f98aee84768d4affc6bb`. The restore test passed:
+- All 186 internal checksums matched.
+- The git bundle clones with full history and both release tags.
+- The source archive (486 entries) is identical to the tag tree.
+- Database: the custom dump restored into PostgreSQL 17.6 and the plain SQL into PostgreSQL 16. Both are at Alembic `067a70208bee`, `alembic check` is clean, and the row counts of all 73 tables are identical to the source database.
+- On the restored tree, with the backed-up datasets, provenance is verified and pytest gives 129 passed, 2 skipped.
+
+The backup lives in an ephemeral container: copy it somewhere durable.
+
 The tags `backend-v0.2.0-rc1` (`c68e5bf`) and `backend-v0.2.0-rc2` are local. GitHub refuses tag creation from this environment, so they are carried in the backup's git bundle.
 
 ## Release candidate `backend-v0.2.0-rc1` (2026-12-03) — superseded by rc2, preserved
