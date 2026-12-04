@@ -3,7 +3,9 @@
 0. **Integration.** Merge with the Phase 5 implementation following
    `documentation/phase5-integration-guide.md`. Phase 5 was not available here, so its conflicts
    are not yet known. Resolve Alembic heads with a merge revision, and keep the release tests
-   passing.
+   passing. Integrate from `backend-v0.2.0-rc2`.
+   - Push the local tags `backend-v0.2.0-rc1` and `-rc2` from an environment that is allowed to create tags, or restore them from the backup's git bundle.
+   - The retired fixed demo passwords are still in the public Git history. They protected only synthetic local accounts and no longer work on the development database. Rewriting history is a decision for the repository owner.
 
 1. **Prospective pilot.** Obtain ethics approval, a medical-device/regulatory assessment, registry
    entry and a DPIA for `documentation/prospective-validation-protocol.md` (draft v0.2), and have it

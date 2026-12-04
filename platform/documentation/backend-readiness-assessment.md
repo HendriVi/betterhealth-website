@@ -1,12 +1,12 @@
 # Backend readiness assessment: precision nutrition and individual metabolic learning
 
-**Date:** 2026-12-03 (fourth session; updated for release candidate `backend-v0.2.0-rc1`). **Scope:** the backend under `platform/` on branch `claude/dreamy-galileo-xmbam9`; the frontend was not developed or assessed.
+**Date:** 2026-12-04 (updated for release candidate `backend-v0.2.0-rc2`, a maintenance release over rc1). **Scope:** the backend under `platform/` on branch `claude/dreamy-galileo-xmbam9`; the frontend was not developed or assessed.
 
 **Overall verdict.** The backend is a tested **research and pilot-preparation platform**. It is not production-ready, has no regulatory approval, and has shown no clinical efficacy. Clinical activation is **disabled** (`clinical_activation: false` at `/health/ready`; enabling it requires a review reference by configuration). It must stay disabled until the prospective study (`documentation/prospective-validation-protocol.md`, draft v0.2) and the approvals in section 4 are complete.
 
 **Evidence for this assessment:**
 - Tests: SQLite 129 passed, 2 skipped. PostgreSQL 16: 130 passed, 1 skipped (including migration tests).
-- Security: pip-audit found no known vulnerabilities (after upgrading `cryptography` to 50.0.2); bandit found no medium or high findings (3 low); the source secret scan is clean; access-control tests cover the new endpoints.
+- Security: pip-audit found no known vulnerabilities (after upgrading `cryptography` to 50.0.2); bandit found no medium or high findings (3 low); the source secret scan is clean; access-control tests cover the new endpoints. Development credentials are generated per machine; no password is committed (retired ones remain in Git history).
 - Provenance: `scripts/verify_provenance.py` reports `verified`.
 - ruff, format and mypy are clean.
 - HTTP E2E: 56/56 checks against the rebuilt backend-only container stack, on the preserved development database.

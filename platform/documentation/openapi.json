@@ -3,7 +3,7 @@
   "info": {
     "title": "BetterHealth Precision Metabolic Psychiatry API",
     "description": "Descriptive research backend. Synthetic development data. Clinical prediction and deployment require explicit activation gates.",
-    "version": "0.2.0rc1"
+    "version": "0.2.0rc2"
   },
   "paths": {
     "/api/v1/auth/login": {

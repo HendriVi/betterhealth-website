@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-03T22:53:01.093508+00:00",
+ "generated_at": "2026-12-04T09:25:43.301104+00:00",
  "target": "local docker-compose.backend.yml (PostgreSQL)",
  "synthetic_only": true,
  "profile": "SYN-00000",
@@ -8,7 +8,7 @@
    "step": 1,
    "check": "patient intake recorded",
    "passed": true,
-   "detail": "{\"details\":{\"height_cm\":170.0,\"weight_kg\":53.5,\"waist_cm\":null,\"physiological_characteristics\":{},\"medical_history\":[],\"psychiatric_history\":[],\"medications\":[],\"supplements\":[],\"allergies\":[\"peanut\"],\"intolerances\":[],\"restrictions\":[],\"preferences\":[],\"sleep_hours\":7.0,\"activity\":\"walking\",\"symptoms\":[\"fatigue\"],\"goals\":[\"stable energy\"],\"diagnoses\":[],\"contraindications\":[],\"bmi\":18.512110726643602},\"verified_by\":null,\"version\":1,\"id\":\"584ceb6d-f234-4319-856d-8a9f9dd812ef\",\"created_at\":\"2026-12-03T22:52:31.785099+00:00\",\"patient_id\":\"98374dc2-b55b-46de-b2a3-e23786a50e8c\"}"
+   "detail": "{\"details\":{\"height_cm\":170.0,\"weight_kg\":53.5,\"waist_cm\":null,\"physiological_characteristics\":{},\"medical_history\":[],\"psychiatric_history\":[],\"medications\":[],\"supplements\":[],\"allergies\":[\"peanut\"],\"intolerances\":[],\"restrictions\":[],\"preferences\":[],\"sleep_hours\":7.0,\"activity\":\"walking\",\"symptoms\":[\"fatigue\"],\"goals\":[\"stable energy\"],\"diagnoses\":[],\"contraindications\":[],\"bmi\":18.512110726643602},\"verified_by\":null,\"version\":1,\"id\":\"968451d7-a631-4c38-bd97-c09158994876\",\"created_at\":\"2026-12-04T09:25:02.193545+00:00\",\"patient_id\":\"4b8dac5b-4ac8-40f2-9a4f-31e33975399a\"}"
   },
   {
    "step": 1,
@@ -20,7 +20,7 @@
    "step": 1,
    "check": "clinician verified intake",
    "passed": true,
-   "detail": "{\"details\":{\"height_cm\":170.0,\"weight_kg\":53.5,\"waist_cm\":null,\"physiological_characteristics\":{},\"medical_history\":[],\"psychiatric_history\":[],\"medications\":[],\"supplements\":[],\"allergies\":[\"peanut\"],\"intolerances\":[],\"restrictions\":[],\"preferences\":[],\"sleep_hours\":7.0,\"activity\":\"walking\",\"symptoms\":[\"fatigue\"],\"goals\":[\"stable energy\"],\"diagnoses\":[],\"contraindications\":[],\"bmi\":18.512110726643602},\"verified_by\":\"82485cb7-5573-430b-8982-edf91319a51d\",\"version\":1,\"id\":\"584ceb6d-f234-4319-856d-8a9f9dd812ef\",\"created_at\":\"2026-12-03T22:52:31.785099+00:00\",\"patient_id\":\"98374dc2-b55b-46de-b2a3-e23786a50e8c\"}"
+   "detail": "{\"details\":{\"height_cm\":170.0,\"weight_kg\":53.5,\"waist_cm\":null,\"physiological_characteristics\":{},\"medical_history\":[],\"psychiatric_history\":[],\"medications\":[],\"supplements\":[],\"allergies\":[\"peanut\"],\"intolerances\":[],\"restrictions\":[],\"preferences\":[],\"sleep_hours\":7.0,\"activity\":\"walking\",\"symptoms\":[\"fatigue\"],\"goals\":[\"stable energy\"],\"diagnoses\":[],\"contraindications\":[],\"bmi\":18.512110726643602},\"verified_by\":\"903ef82c-9645-43d6-b203-5ee8464360d2\",\"version\":1,\"id\":\"968451d7-a631-4c38-bd97-c09158994876\",\"created_at\":\"2026-12-04T09:25:02.193545+00:00\",\"patient_id\":\"4b8dac5b-4ac8-40f2-9a4f-31e33975399a\"}"
   },
   {
    "step": 2,
@@ -48,7 +48,7 @@
    "step": 4,
    "check": "optional microbiome summary recorded",
    "passed": true,
-   "detail": "{\"sample\":{\"collected_at\":\"2026-01-08T00:00:00+00:00\",\"timezone\":\"UTC\",\"methodology\":\"synthetic summary\",\"database_version\":\"synthetic-v1\",\"batch\":\"syn\",\"provenance\":{\"synthetic\":true},\"quality\":\"unverified\",\"id\":\"038acb05-24d0-4661-a13f-b974eb2204ae\",\"created_at\":\"2026-12-03T22:52:31.926196+00:00\",\"patient_id\":\"98374dc2-b55b-46de-b2a3-e23786a50e8c\"},\"feature_count\":1,\"interpretation\":\"Descriptive composition; gene presence does not establish activity\"}"
+   "detail": "{\"sample\":{\"collected_at\":\"2026-01-08T00:00:00+00:00\",\"timezone\":\"UTC\",\"methodology\":\"synthetic summary\",\"database_version\":\"synthetic-v1\",\"batch\":\"syn\",\"provenance\":{\"synthetic\":true},\"quality\":\"unverified\",\"id\":\"e8c155d5-89f8-4c62-a923-dda8dd26bef9\",\"created_at\":\"2026-12-04T09:25:03.765410+00:00\",\"patient_id\":\"4b8dac5b-4ac8-40f2-9a4f-31e33975399a\"},\"feature_count\":1,\"interpretation\":\"Descriptive composition; gene presence does not establish activity\"}"
   },
   {
    "step": 5,
@@ -66,14 +66,14 @@
    "step": 7,
    "check": "challenge protocol configured by clinician",
    "passed": true,
-   "detail": "{\"org_id\":\"f06aca15-fafa-4a51-985f-cfa57cd26a68\",\"key\":\"white-bread-7738bd\",\"version\":1,\"name\":\"SYNTHETIC white bread 50 g available carbohydrate\",\"items\":[{\"food_id\":\"b7261c05-ea3e-4ca6-86fa-a2b063ec723f\",\"grams\":100.0}],\"available_carbohydrate_g\":50.0,\"instructions\":\"After an overnight fast of at least 8 hours; no food or strenuous activity for 2 hours.\",\"eligibility\":{\"required_confirmations\":[\"clinician_reviewed_diabetes_medication\"]},\"recording_requirements\":{\"fasting_hours_min\":8,\"no_food_minutes_after\":120,\"no_strenuous_activity_minutes_after\":120,\"cgm_required\":true},\"target_repeats\":3,\"repeatability_criteria\":{\"max_within_person_cv_percent\":40,\"min_scored_repeats\":2},\"created_by\":\"82485cb7-5573-430b-8982-edf91319a51d\",\"active\":true,\"id\":\"14e09b9d-acc3-45de-a315-ff92008af7a8\",\"created_at\":\"2026-12-03T22:52:39.597897+00:00\",\"nutrients\":{\"protein\":{\"value\":8.0,\"unit\":\"g\",\"complete\":true},\"fat\":{\"value\":3.0,\"unit\":\"g\",\"complete\":true},\"fiber\":{\"value\":2.0,\"unit\":\"g\",\"complete\":true},\"carbohydrate\":{\"value\":50.0,\"unit\":\"g\",\"complete\":true},\"sugar\":{\"value\":10.0,\"unit\":\"g\",\"complete\":true},\"energy\":{\"value\":270.0,\"unit\":\"kcal\",\"complete\":true}}}"
+   "detail": "{\"org_id\":\"f06aca15-fafa-4a51-985f-cfa57cd26a68\",\"key\":\"white-bread-a07931\",\"version\":1,\"name\":\"SYNTHETIC white bread 50 g available carbohydrate\",\"items\":[{\"food_id\":\"103d1f5b-be57-467a-83be-e9176cc1caab\",\"grams\":100.0}],\"available_carbohydrate_g\":50.0,\"instructions\":\"After an overnight fast of at least 8 hours; no food or strenuous activity for 2 hours.\",\"eligibility\":{\"required_confirmations\":[\"clinician_reviewed_diabetes_medication\"]},\"recording_requirements\":{\"fasting_hours_min\":8,\"no_food_minutes_after\":120,\"no_strenuous_activity_minutes_after\":120,\"cgm_required\":true},\"target_repeats\":3,\"repeatability_criteria\":{\"max_within_person_cv_percent\":40,\"min_scored_repeats\":2},\"created_by\":\"903ef82c-9645-43d6-b203-5ee8464360d2\",\"active\":true,\"id\":\"912c47eb-6204-41a8-82d6-3f004352e16a\",\"created_at\":\"2026-12-04T09:25:14.454095+00:00\",\"nutrients\":{\"sugar\":{\"value\":10.0,\"unit\":\"g\",\"complete\":true},\"energy\":{\"value\":270.0,\"unit\":\"kcal\",\"complete\":true},\"protein\":{\"value\":8.0,\"unit\":\"g\",\"complete\":true},\"fiber\":{\"value\":2.0,\"unit\":\"g\",\"complete\":true},\"carbohydrate\":{\"value\":50.0,\"unit\":\"g\",\"complete\":true},\"fat\":{\"value\":3.0,\"unit\":\"g\",\"complete\":true}}}"
   },
   {
    "step": 7,
    "check": "challenge repeats recorded with repeatability summary",
    "passed": true,
    "detail": {
-    "14e09b9d-acc3-45de-a315-ff92008af7a8": {
+    "912c47eb-6204-41a8-82d6-3f004352e16a": {
      "protocol": "SYNTHETIC white bread 50 g available carbohydrate",
      "scored_repeats": 2,
      "target_repeats": 3,
@@ -120,7 +120,7 @@
    "step": 9,
    "check": "calibration abstains without an installed trusted population prior",
    "passed": true,
-   "detail": "{\"id\":\"a57b9534-fe2f-43bf-a56a-2709a7babaff\",\"method\":\"random-slopes-eb-v1\",\"status\":\"abstained\",\"n_meals\":38,\"created_at\":\"2026-12-03T22:52:42.384076+00:00\",\"research_only\":true,\"reason\":\"No trusted "
+   "detail": "{\"id\":\"aefb169b-8c54-4f64-b6ad-c5a5f95c4054\",\"method\":\"random-slopes-eb-v1\",\"status\":\"abstained\",\"n_meals\":38,\"created_at\":\"2026-12-04T09:25:18.066925+00:00\",\"research_only\":true,\"reason\":\"No trusted "
   },
   {
    "step": 10,
@@ -287,7 +287,7 @@
    "step": 9,
    "check": "study periods recorded (research consent)",
    "passed": true,
-   "detail": "{\"study_key\":\"e2e-7738bd\",\"phase\":\"evaluation\",\"starts_at\":\"2026-11-27T22:52:48.498436+00:00\",\"ends_at\":\"2026-12-04T22:52:48.498436+00:00\",\"arm\":\"B\",\"protocol_preset\":\"recommended\",\"recorded_by\":\"8248"
+   "detail": "{\"study_key\":\"e2e-a07931\",\"phase\":\"evaluation\",\"starts_at\":\"2026-11-28T09:25:26.404436+00:00\",\"ends_at\":\"2026-12-05T09:25:26.404436+00:00\",\"arm\":\"B\",\"protocol_preset\":\"recommended\",\"recorded_by\":\"903e"
   },
   {
    "step": 9,
@@ -326,7 +326,7 @@
    "step": 11,
    "check": "7-day measured-response (mode B) plan generated under hard constraints",
    "passed": true,
-   "detail": "{\"version\":1,\"supersedes_id\":null,\"strategy\":\"maintenance\",\"status\":\"draft\",\"content\":{\"status\":\"candidate\",\"version\":\"planner-v1\",\"mode\":\"measured_response\",\"days\":[{\"day\":1,\"meals\":[{\"slot\":\"breakfast\",\"recipe_id\":\"ce20bf2f-4b67-4524-8578-6ea1f65210ff\",\"name\":\"SYNTHETIC yogurt_fruit 4321d9\",\"servi"
+   "detail": "{\"version\":1,\"supersedes_id\":null,\"strategy\":\"maintenance\",\"status\":\"draft\",\"content\":{\"status\":\"candidate\",\"version\":\"planner-v1\",\"mode\":\"measured_response\",\"days\":[{\"day\":1,\"meals\":[{\"slot\":\"breakfast\",\"recipe_id\":\"0fc9fbe3-e429-4768-9d02-e36fbb9155d2\",\"name\":\"SYNTHETIC white_bread_meal 7738bd\",\"s"
   },
   {
    "step": 11,
@@ -393,11 +393,11 @@
    "check": "reassessment: week-12 CGM and labs compared descriptively",
    "passed": true,
    "detail": [
+    "hba1c",
     "fasting_insulin",
     "hdl",
-    "hba1c",
-    "triglycerides",
     "fasting_glucose",
+    "triglycerides",
     "sleep_hours"
    ]
   },

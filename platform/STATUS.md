@@ -3,7 +3,29 @@
 Branch `claude/dreamy-galileo-xmbam9`. Source was a ZIP archive whose original Git history is
 not recovered (see `BASELINE.md` for the archive checksum and the baseline test run).
 
-## Release candidate `backend-v0.2.0-rc1` (2026-12-03) — latest, frozen
+## Release candidate `backend-v0.2.0-rc2` (2026-12-04) — latest, maintenance only
+
+rc2 is a maintenance release with the same API, schema (`067a70208bee`) and scientific content as rc1. Release notes:
+`documentation/release-backend-v0.2.0-rc2.md`. Integration guide (updated):
+`documentation/phase5-integration-guide.md`.
+
+**Changes**
+- The backup script's empty source archive is fixed.
+- Hardcoded demonstration credentials were replaced by a generated per-machine development password (`scripts/dev_credentials.py`, git-ignored `.local/`).
+- The committed demo-account manifests were removed.
+- The synthetic accounts in the preserved development database were rotated to the generated password.
+- Version `0.2.0rc2`.
+
+**Verification**
+- pytest: SQLite 129 passed, 2 skipped; PostgreSQL 130 passed, 1 skipped.
+- HTTP acceptance: 56/56.
+- Frontend: build and unit tests 4/4; Playwright 3/3.
+- ruff, format, mypy and the secret scan are clean. pip-audit is clean; bandit found 0 medium or high findings.
+- Provenance: verified.
+
+The tags `backend-v0.2.0-rc1` (`c68e5bf`) and `backend-v0.2.0-rc2` are local. GitHub refuses tag creation from this environment, so they are carried in the backup's git bundle.
+
+## Release candidate `backend-v0.2.0-rc1` (2026-12-03) — superseded by rc2, preserved
 
 The backend is frozen for integration and prospective evaluation. Release notes:
 `documentation/release-backend-v0.2.0-rc1.md`. Integration guide:

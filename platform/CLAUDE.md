@@ -48,7 +48,10 @@
 - **Meal timing:** only server receipt times and staff-observed starts are verified
   (`meal-timing-v1`); client, device and photo times are self-reported. Never shift meal times.
 - **Research export:** pseudonymised, research consent only, no predictions.
-- **Release:** `backend-v0.2.0-rc1` is frozen; integration rules in
+- **Credentials:** never commit a password. Synthetic accounts use the generated development
+  password from `scripts/dev_credentials.py` (git-ignored `.local/`); tests use
+  `backend/tests/synthetic_credentials.py`.
+- **Release:** `backend-v0.2.0-rc2` (maintenance over rc1, which is kept); integration rules in
   `documentation/phase5-integration-guide.md`.
 - **Clinical activation** stays disabled until the prospective study and approvals
   (`documentation/backend-readiness-assessment.md` §5).

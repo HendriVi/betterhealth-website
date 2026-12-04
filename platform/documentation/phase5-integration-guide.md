@@ -1,13 +1,14 @@
 # Integration guide: metabolic-intelligence backend with Phase 5
 
-**Release candidate:** `backend-v0.2.0-rc1` (branch `claude/dreamy-galileo-xmbam9`).
+**Release candidate:** `backend-v0.2.0-rc2` (branch `claude/dreamy-galileo-xmbam9`). It supersedes `backend-v0.2.0-rc1` (commit `c68e5bf`, kept unchanged); the API, the schema and the scientific content are identical. rc2 is maintenance only: the backup fix, generated development credentials and the removed demo-account files (`documentation/release-backend-v0.2.0-rc2.md`).
+**Integrate from the rc2 tag.**
 **Baseline:** the Phase 4 source archive imported in commit `80cf859` (`BASELINE.md`). Its original Git history, reported as Phase 4 commit `04e31db`, was not recovered.
 
 **The Phase 5 implementation is not in this repository.** This repository's `main` holds only the public website, and no other branch contains Phase 5. This guide therefore describes exactly what this backend changed relative to the Phase 4 baseline, and gives a merge procedure. It does not record an attempted merge, and conflicts with Phase 5 cannot be listed from here. Repeat the checks in §5 once both trees are side by side.
 
 ## 1. Scope of changes since the Phase 4 baseline
 
-- **Frontend:** not modified (`git diff 80cf859 HEAD -- platform/frontend` is empty).
+- **Frontend:** a single change, in `frontend/src/Auth.tsx`. Its demonstration buttons read `VITE_DEV_DEMO_PASSWORD` at build time instead of a hardcoded password; there is no other frontend change since `80cf859`. If Phase 5 rewrote `Auth.tsx`, keep its version but never reintroduce a literal password.
 - **API:** additive only.
   - Paths grew from 136 to 166; no Phase 4 path or method was removed.
   - Existing response bodies are unchanged except `GET /api/v1/export` (see §2.3).
@@ -27,9 +28,12 @@
 | `backend/app/api/routes.py` (`export`) | `prospective_meal_analyses` and `individual_calibrations` added to the list of experimental records withheld from clinical exports | Keep. If Phase 5 rewrote the export, re-apply the withholding: experimental outputs must never appear in clinical exports |
 | `backend/app/glucose/processing.py` | Additive: `responses-v2` engine, named conventions (`CONVENTIONS`), harmonised and Zeevi-style conventions. The v1 functions and `CONVENTION` are byte-compatible | If Phase 5 changed v1 response maths, stop and reconcile: `iauc-v1-premeal15min-positive-linear-maxgap15` must remain byte-compatible |
 | `backend/app/product/evidence-ledger.json` | Weizmann-review access statuses and records W1–W3 | Union of records; keep the honest access statuses |
-| `pyproject.toml`, `uv.lock` | `cryptography` raised to `>=50,<51` (security advisories in 47.x); version `0.2.0rc1` | Take the higher `cryptography`; regenerate `uv.lock` with `uv lock` after merging, never by hand |
+| `pyproject.toml`, `uv.lock` | `cryptography` raised to `>=50,<51` (security advisories in 47.x); version `0.2.0rc2` | Take the higher `cryptography`; regenerate `uv.lock` with `uv lock` after merging, never by hand |
 | `documentation/openapi.json`, `documentation/database-erd.md` | Regenerated | Never merge by hand: regenerate with `uv run python scripts/generate_artifacts.py` after the code merge |
-| `.github/workflows/ci.yml` (`platform/`) | Unchanged | — |
+| `.github/workflows/ci.yml` (`platform/`) | The frontend job generates a masked throwaway password into `BETTERHEALTH_DEV_PASSWORD` and `VITE_DEV_DEMO_PASSWORD` before building and seeding | Keep the step if Phase 5 keeps the browser job |
+| `scripts/seed_synthetic.py`, `phase3_seed_frontend.py`, `phase4_seed.py`, `phase3_compose_smoke.py`, `.gitignore` | Development password from `scripts/dev_credentials.py`; local manifests in the git-ignored `.local/` | Keep. Never commit a password or a manifest containing one |
+| `documentation/phase3-demo-accounts.json`, `documentation/phase4-demo-accounts.json` | Deleted (they contained the development password) | If Phase 5 still has them, delete them in the merge |
+| `backend/tests/conftest.py` and four test modules | Synthetic test password generated per run (`backend/tests/synthetic_credentials.py`) | Phase 5 tests that use the old literal can import `TEST_PASSWORD` instead |
 
 ### 2.1 Behaviour changes that Phase 5 clients may notice
 
@@ -43,7 +47,11 @@
 
 ### 2.2 Settings
 
-No new environment variables. The research export derives pseudonyms from `SECRET_KEY`: rotating the secret changes the pseudonyms of later exports, so record which key version produced each export. `clinical_activation` remains `false`, and enabling it still requires `CLINICAL_REVIEW_REFERENCE`.
+No new application settings. Two development-only variables exist for tooling and are never read by the backend:
+- `BETTERHEALTH_DEV_PASSWORD` (seed scripts, E2E);
+- `VITE_DEV_DEMO_PASSWORD` (frontend build, demo buttons).
+
+Without them a password is generated once per machine into `.local/dev-credentials.json`. Delete that file to rotate; then re-seed, or run the E2E bootstrap SQL, which upserts the admin. The fixed passwords of earlier releases are retired: they remain in public Git history, so never use them. The research export derives pseudonyms from `SECRET_KEY`: rotating the secret changes the pseudonyms of later exports, so record which key version produced each export. `clinical_activation` remains `false`, and enabling it still requires `CLINICAL_REVIEW_REFERENCE`.
 
 ### 2.3 `GET /api/v1/export`
 
@@ -110,7 +118,22 @@ These are enforced by tests in `backend/tests/test_precision*.py`, `test_individ
 3. Regenerate artifacts: `uv run python scripts/generate_artifacts.py`.
 4. Run the static checks: `uv run ruff check backend ml scripts`, `uv run ruff format --check backend ml scripts`, `uv run mypy backend/app ml scripts`, `uv run python scripts/scan_source_secrets.py`.
 5. Run the tests: `uv run pytest -q` (SQLite), then the same with `TEST_DATABASE_URL` set to a PostgreSQL database whose name contains `test`.
-6. Run the HTTP acceptance check against the backend-only stack: `scripts/weizmann_e2e.py`. It gave 56/56 at this release.
-7. Diff the OpenAPI document against this release (`documentation/openapi.json` at tag `backend-v0.2.0-rc1`). No path or method of either side may disappear.
+6. Run the HTTP acceptance check against the backend-only stack: run the bootstrap SQL first (it sets the synthetic admin to the generated password), then `scripts/weizmann_e2e.py`. It gave 56/56 at this release.
+7. Diff the OpenAPI document against this release (`documentation/openapi.json` at tag `backend-v0.2.0-rc2`; only `info.version` differs from rc1). No path or method of either side may disappear.
 8. Run `uv run python scripts/verify_provenance.py`; it must report `verified`.
 9. Do **not** enable `clinical_activation` as part of the merge (`documentation/backend-readiness-assessment.md` §5).
+10. Scan for credentials: `git grep -nE 'Synthetic(LocalOnly|E2EPass|TestPass)'` must find nothing in the merged tree outside historical reports.
+
+## 6. Private backup and restore
+
+`bash scripts/make_release_backup.sh backend-v0.2.0-rc2 release` (from `platform/`, with the backend-only stack running) writes `release/betterhealth-backend-backend-v0.2.0-rc2.tar.gz` and its `.sha256`. It is **private**: it contains the development database dump (synthetic accounts, hashed passwords) and raw datasets. Do not publish it. CGMacros and the Swiss workbook are excluded; `RESTORE.md` inside says how to obtain them.
+
+The rc2 backup was restored as follows, and these checks can be repeated:
+
+1. `sha256sum -c SHA256SUMS` inside the unpacked archive.
+2. `git clone source/repository.bundle` and check out `backend-v0.2.0-rc2`; the rc1 tag is in the bundle too.
+3. The source archive has the full `platform/` tree and matches the tag's tree.
+4. The plain SQL dump restored into an empty PostgreSQL 16 database, and the custom dump with `pg_restore` into a scratch database in the PostgreSQL 17 container. Both report Alembic `067a70208bee` and the same row counts as the source database.
+5. `scripts/verify_provenance.py` and `pytest` were run from the restored tree with the datasets from the backup.
+
+`.local/` (generated credentials) is never part of a backup. After restoring the database elsewhere, run the E2E bootstrap SQL, or re-seed, to set the synthetic accounts to that machine's generated password.

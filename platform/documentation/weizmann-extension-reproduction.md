@@ -65,7 +65,8 @@ DOCKER_BUILDKIT=1 docker build --network host -f Dockerfile.backend \
 docker compose -f docker-compose.backend.yml up -d --no-build
 curl -s http://127.0.0.1:3000/health/ready              # {"status":"ready",...}
 
-# Synthetic admin; development databases only.
+# Synthetic admin; development databases only. Upserts the admin with the generated
+# development password (scripts/dev_credentials.py -> .local/dev-credentials.json).
 uv run python scripts/weizmann_e2e.py --print-bootstrap-sql | \
   docker compose -f docker-compose.backend.yml exec -T db psql -q -U betterhealth -d betterhealth
 NO_PROXY=127.0.0.1,localhost uv run python scripts/weizmann_e2e.py   # 56/56 checks
@@ -153,9 +154,9 @@ The fourth-session work (calibration progress, evidence classes, recommended pre
 
 ```bash
 uv run python scripts/verify_provenance.py            # -> reports/provenance-verification.json; exit 1 on failure
-bash scripts/make_release_backup.sh backend-v0.2.0-rc1 release   # needs the stack running (pg_dump)
+bash scripts/make_release_backup.sh backend-v0.2.0-rc2 release   # private; needs the stack running (pg_dump)
 ```
 
-Release notes: `documentation/release-backend-v0.2.0-rc1.md`. Integration with Phase 5: `documentation/phase5-integration-guide.md`.
+Release notes: `documentation/release-backend-v0.2.0-rc2.md` (maintenance) and `documentation/release-backend-v0.2.0-rc1.md` (functionality). Integration with Phase 5: `documentation/phase5-integration-guide.md`.
 
 Readiness: `documentation/backend-readiness-assessment.md`. Results: `documentation/metabolic-intelligence-results.md`. Rights: `documentation/metabolic-intelligence-data-rights.md`. Prospective protocol (draft, unapproved): `documentation/prospective-validation-protocol.md`.

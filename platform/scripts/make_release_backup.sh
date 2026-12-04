@@ -32,7 +32,9 @@ mkdir -p "$STAGE"/{source,database,datasets,artifacts}
 
 # Source: full history (bundle) and a plain archive of platform/ at the tag.
 BRANCH=$(git branch --show-current)
-git bundle create "$STAGE/source/repository.bundle" "$BRANCH" "refs/tags/$TAG" 2>/dev/null
+# Include every backend release tag, so earlier candidates stay restorable from one bundle.
+mapfile -t TAGS < <(git tag -l 'backend-v*' | sed 's#^#refs/tags/#')
+git bundle create "$STAGE/source/repository.bundle" "$BRANCH" "refs/tags/$TAG" "${TAGS[@]}" 2>/dev/null
 # Run from the repository root: inside platform/, "$TAG:platform" resolves relative to the
 # current directory and yields an empty archive.
 git -C "$(git rev-parse --show-toplevel)" archive --format=tar.gz --prefix="platform/" \
