@@ -33,7 +33,12 @@ mkdir -p "$STAGE"/{source,database,datasets,artifacts}
 # Source: full history (bundle) and a plain archive of platform/ at the tag.
 BRANCH=$(git branch --show-current)
 git bundle create "$STAGE/source/repository.bundle" "$BRANCH" "refs/tags/$TAG" 2>/dev/null
-git archive --format=tar.gz --prefix="platform/" -o "$STAGE/source/platform-$TAG.tar.gz" "$TAG:platform"
+# Run from the repository root: inside platform/, "$TAG:platform" resolves relative to the
+# current directory and yields an empty archive.
+git -C "$(git rev-parse --show-toplevel)" archive --format=tar.gz --prefix="platform/" \
+  -o "$(pwd)/$STAGE/source/platform-$TAG.tar.gz" "$TAG:platform"
+test "$(tar -tzf "$STAGE/source/platform-$TAG.tar.gz" | wc -l)" -gt 100 \
+  || { echo "source archive is unexpectedly small" >&2; exit 1; }
 
 # Database: custom-format dump of the development database (synthetic accounts and data only).
 docker compose -f docker-compose.backend.yml exec -T db \

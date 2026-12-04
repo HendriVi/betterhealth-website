@@ -12,6 +12,8 @@ from app.product.models import Entitlement, Episode, Offer
 from app.schemas.inputs import ApprovalInput, PlanInput
 from sqlalchemy import select
 
+from scripts.dev_credentials import dev_password
+
 if __name__ == "__main__":
     if get_settings().environment not in {"development", "test"}:
         raise SystemExit("Synthetic seed is development-only")
@@ -143,10 +145,13 @@ if __name__ == "__main__":
             "synthetic": True,
             "clinician": "synthetic-clinician@example.com",
             "clients": ["synthetic-patient-01@example.com", "synthetic-patient-02@example.com"],
-            "development_password": "SyntheticLocalOnly123!",
+            "development_password": dev_password(),
             "patient_ids": [str(p.id) for p in patients[:2]],
             "supplier_integration": False,
             "real_payment": False,
         }
-        Path("documentation/phase4-demo-accounts.json").write_text(json.dumps(manifest, indent=2))
+        # Local-only manifest (contains the development password); git-ignored, never committed.
+        local = Path(".local/phase4-demo-accounts.json")
+        local.parent.mkdir(parents=True, exist_ok=True)
+        local.write_text(json.dumps(manifest, indent=2))
     print("Two fictional client journeys, clinical package and sandbox offers prepared")

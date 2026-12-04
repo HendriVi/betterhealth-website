@@ -16,6 +16,7 @@ from app.main import app
 from app.models.entities import Assignment, Consent, Organization, Patient, User
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
+from synthetic_credentials import TEST_PASSWORD
 
 
 @pytest.fixture
@@ -28,7 +29,7 @@ def setup():
         other = Organization(name="SYNTHETIC Other")
         db.add_all([org, other])
         db.flush()
-        password = hasher.hash("SyntheticTestPass123!")
+        password = hasher.hash(TEST_PASSWORD)
         c = User(
             org_id=org.id,
             email="clinician@example.com",
@@ -96,9 +97,7 @@ def setup():
     with TestClient(app) as client:
 
         def login(email):
-            r = client.post(
-                "/api/v1/auth/login", json={"email": email, "password": "SyntheticTestPass123!"}
-            )
+            r = client.post("/api/v1/auth/login", json={"email": email, "password": TEST_PASSWORD})
             assert r.status_code == 200, r.text
             return {"Authorization": "Bearer " + r.json()["access_token"]}
 

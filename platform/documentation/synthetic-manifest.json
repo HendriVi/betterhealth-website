@@ -185,5 +185,5 @@
     }
   ],
   "clinician_email": "synthetic-clinician@example.com",
-  "development_password": "SyntheticLocalOnly123!"
+  "development_password": "not stored here: BETTERHEALTH_DEV_PASSWORD or dev-credentials.json in the git-ignored .local/ folder"
 }

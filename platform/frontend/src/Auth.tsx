@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { api } from "./api";
 import { Brand, ArrowIcon, Button, Field, Form, Tag } from "./components";
+// Local development only: the synthetic accounts' password is generated per machine
+// (platform/.local/dev-credentials.json) and supplied at build time; nothing is hardcoded.
+const demoPassword =
+  (import.meta as unknown as { env?: Record<string, string | undefined> }).env
+    ?.VITE_DEV_DEMO_PASSWORD ?? "";
 export default function Auth({ onLogin }: { onLogin: () => void }) {
   const [mode, setMode] = useState("login"),
     [token, setToken] = useState(""),
@@ -8,6 +13,12 @@ export default function Auth({ onLogin }: { onLogin: () => void }) {
     [message, setMessage] = useState(""),
     [demoBusy, setDemoBusy] = useState(false);
   const demo = async (clinical: boolean, followup = false) => {
+    if (!demoPassword) {
+      setMessage(
+        "Demo login is not configured: build with VITE_DEV_DEMO_PASSWORD set to the local development password.",
+      );
+      return;
+    }
     setDemoBusy(true);
     setMessage("");
     try {
@@ -17,7 +28,7 @@ export default function Auth({ onLogin }: { onLogin: () => void }) {
           : followup
             ? "synthetic-patient-02@example.com"
             : "synthetic-patient-01@example.com",
-        password: "SyntheticLocalOnly123!",
+        password: demoPassword,
       });
       onLogin();
     } catch (e) {

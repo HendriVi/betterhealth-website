@@ -17,6 +17,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from app.authentication.security import hasher
 from app.models.entities import User
+from synthetic_credentials import TEST_PASSWORD
 
 P = "/api/v1"
 T0 = datetime(2026, 3, 2, 0, 0, tzinfo=UTC)
@@ -340,13 +341,13 @@ def test_fourteen_day_calibration_through_api(setup, onboard, clock):
                 email="researcher@example.com",
                 role="researcher",
                 verified=True,
-                password_hash=hasher.hash("SyntheticTestPass123!"),
+                password_hash=hasher.hash(TEST_PASSWORD),
             )
         )
         db.commit()
     token = c.post(
         P + "/auth/login",
-        json={"email": "researcher@example.com", "password": "SyntheticTestPass123!"},
+        json={"email": "researcher@example.com", "password": TEST_PASSWORD},
     ).json()["access_token"]
     researcher = {"Authorization": "Bearer " + token}
     r = c.get(export_url, headers=researcher)

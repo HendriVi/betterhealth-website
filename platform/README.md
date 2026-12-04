@@ -24,7 +24,7 @@ uv run python scripts/seed_synthetic.py
 uv run uvicorn app.main:app --host 0.0.0.0 --port 3000 --no-access-log
 ```
 
-Seed once per fresh database. Synthetic clinician login: `synthetic-clinician@example.com`, development-only password `SyntheticLocalOnly123!`. Twenty fictional patient accounts and two contrasting profiles are listed in `documentation/synthetic-manifest.json`. No email is sent in unconfigured development mode. Never seed staging/production or reuse development credentials.
+Seed once per fresh database. Synthetic clinician login: `synthetic-clinician@example.com`, development-only password generated per machine by `scripts/dev_credentials.py` (stored in the git-ignored `.local/dev-credentials.json`, or taken from `BETTERHEALTH_DEV_PASSWORD`). Twenty fictional patient accounts and two contrasting profiles are listed in `documentation/synthetic-manifest.json`. No email is sent in unconfigured development mode. Never seed staging/production or reuse development credentials.
 
 Docker Compose starts API, PostgreSQL, Redis, worker and encrypted S3-compatible storage, with migration/bucket initialization jobs:
 

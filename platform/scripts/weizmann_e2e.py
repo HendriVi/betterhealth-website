@@ -24,8 +24,10 @@ from urllib.parse import urlparse
 
 import httpx
 
+from scripts.dev_credentials import dev_password
+
 ADMIN_EMAIL = "synthetic-admin@example.com"
-PASSWORD = "SyntheticE2EPass-2026!"
+PASSWORD = dev_password()  # generated per machine; see scripts/dev_credentials.py
 OUT = (
     Path(__file__).resolve().parents[1]
     / "research"
@@ -52,7 +54,9 @@ def bootstrap_sql():
         "BEGIN;\n"
         f"INSERT INTO organizations (id, name, created_at) VALUES ('{org}', 'SYNTHETIC E2E Practice', '{now}');\n"
         "INSERT INTO users (id, org_id, email, password_hash, role, verified, active, mfa_enabled, created_at) "
-        f"VALUES ('{user}', '{org}', '{ADMIN_EMAIL}', '{digest}', 'admin', true, true, false, '{now}');\n"
+        f"VALUES ('{user}', '{org}', '{ADMIN_EMAIL}', '{digest}', 'admin', true, true, false, '{now}')\n"
+        # Re-running sets the existing synthetic admin to the current generated password.
+        "ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash;\n"
         "COMMIT;\n"
     )
 

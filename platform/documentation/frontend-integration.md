@@ -21,7 +21,7 @@ Example generic CGM body:
 
 Errors use `{"error":{"code":"...","message":"..."}}`; validation may include locations/types without sensitive values. Handle 401 renew/login; 403 role/consent; 404 missing/inaccessible; 409 version conflict; 422 invalid/insufficient constraints; 429 retry; 503 unavailable. Lists use items and offset/limit where implemented; not every domain has identical pagination. No browser UI or mobile client is delivered.
 
-Phase 3 adds the aggregated workspace, competing mechanisms, neurotechnology, adaptive meal models and controlled learning lifecycle. See [Phase 3 API contracts](phase3-api.md) and [fictional demo accounts](phase3-demo-accounts.json). Experimental indicators must remain visible; clinical predictions remain inactive.
+Phase 3 adds the aggregated workspace, competing mechanisms, neurotechnology, adaptive meal models and controlled learning lifecycle. See [Phase 3 API contracts](phase3-api.md) and the fictional demo accounts, whose manifest the seed script writes locally to `.local/phase3-demo-accounts.json` (git-ignored). Experimental indicators must remain visible; clinical predictions remain inactive.
 # Phase 4 browser application and contract
 
 `frontend/` contains the working patient/clinician application. `npm ci && npm run build` creates assets served by FastAPI; development Vite proxies `/api` to the backend without a separate API contract. [Reproduction](phase4-reproduction.md) lists actual accounts and commands. The complete generated schemas remain in [OpenAPI](openapi.json).
