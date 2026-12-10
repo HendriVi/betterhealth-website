@@ -1,4 +1,29 @@
-# STATUS — precision-nutrition backend: Weizmann extension + metabolic-intelligence phase (2026-12-03)
+# STATUS — precision-nutrition backend (updated 2026-12-10)
+
+## Zeevi 2015 independent reconstruction (2026-12-10) — latest
+
+Branch `claude/sleepy-wozniak-rpkdib` (contains all of `claude/dreamy-galileo-xmbam9`). Index:
+`documentation/zeevi2015/00-README.md`.
+
+- **Audit:** re-running `scripts/weizmann_evaluate.py` on freshly downloaded data reproduced all
+  2,390 numeric fields of the committed reports. The earlier work never implemented the Zeevi model
+  itself (other hyperparameters, 5-fold CV, no Zeevi meal filters); this session does.
+- **Primary sources** read in full (article + supplement mmc1). Implementation was "adapted from
+  sklearn 0.15.2 GradientBoostingRegressor"; 137 features reconstructed (two group counts inferred);
+  ENA PRJEB11532 verified to hold sequencing only, with no linkable clinical or meal data.
+- **Code:** `ml/zeevi2015` (iAUC, six meal filters, features, literal per-tree SGB, library
+  equivalents, LOPO, bootstrap, conformal, EB personalisation), `scripts/zeevi_reconstruct.py`,
+  13 unit tests. lightgbm added to the `ml` extra.
+- **Results (CGMacros, LOPO, research only):** Zeevi SGB R 0.57 (0.48–0.67), MAE 32.3 vs
+  carbohydrate-only R 0.15, MAE 40.0. sklearn/XGBoost/LightGBM identical; CatBoost R 0.63.
+  CGM state and meal content matter; bloodwork borderline; microbiome inconclusive. No transfer
+  across cohorts. EB offset improves MAE by about 8% from 10 meals, without better ranking;
+  individual carbohydrate sensitivity not detectable.
+- **Verification:** pytest 141 passed, 2 skipped, 1 failed only because the `neuro` extra (mne) was
+  not installed in this session; ruff, format and mypy clean.
+- **Not done:** no model artifact (no commercially licensed data sufficient to train one); no
+  HTTP endpoint added; no prospective data.
+
 
 Branch `claude/dreamy-galileo-xmbam9`. Source was a ZIP archive whose original Git history is
 not recovered (see `BASELINE.md` for the archive checksum and the baseline test run).
