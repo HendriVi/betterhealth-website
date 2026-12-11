@@ -92,6 +92,37 @@ def _minutes_since_exercise(mets, t, start):
     return float(t - last)
 
 
+def meal_features(
+    cohort: Cohort, sid: str, raw_log: pd.DataFrame, meal: dict, start: float
+) -> dict:
+    """All pre-meal features of one meal (everything except the target).
+
+    ``raw_log`` is the person's full meal log (all components, unfiltered) on the cohort's minute
+    axis; ``meal`` needs ``t_min``, ``hour`` and nutrient keys; ``start`` is the first CGM minute.
+    Used both to build training rows and to featurise a proposed (not yet eaten) meal.
+    """
+    t, g = cohort.glucose[sid]
+    lt = raw_log["t_min"].to_numpy(float)
+    at = meal["t_min"]
+    fat = meal.get("fat", np.nan)
+    row = {c: meal.get(c, np.nan) for c in MEAL if c != "carb_fat_ratio"}
+    row["hour"] = meal["hour"]
+    row["carb_fat_ratio"] = meal.get("carbohydrate", np.nan) / (fat + 1.0)  # [INFERRED] +1 g
+    for h in (3, 6, 12):
+        row[f"carb_prior_{h}h"] = _prior_sum(lt, _col(raw_log, "carbohydrate"), at, h, start)
+    for h in (2, 3, 6, 12):
+        row[f"energy_prior_{h}h"] = _prior_sum(lt, _col(raw_log, "energy"), at, h, start)
+    for h in (12, 24):
+        row[f"fiber_prior_{h}h"] = _prior_sum(lt, _col(raw_log, "fiber"), at, h, start)
+    row["minutes_since_exercise"] = _minutes_since_exercise(cohort.mets.get(sid), at, start)
+    row.update(premeal_features(t, g, at, cohort.interval_for(sid)))
+    return row
+
+
+def _col(frame: pd.DataFrame, name: str) -> np.ndarray:
+    return frame[name].to_numpy(float) if name in frame else np.full(len(frame), np.nan)
+
+
 def build_table(cohort: Cohort, cfg: MealFilterConfig | None = None) -> tuple[pd.DataFrame, dict]:
     meals = cohort.meals.copy()
     for c in ["fiber", "sugars"]:
@@ -106,10 +137,9 @@ def build_table(cohort: Cohort, cfg: MealFilterConfig | None = None) -> tuple[pd
         sid = str(sid_key)
         t, g = cohort.glucose[sid]
         raw = meals[meals.subject_id == sid]
-        lt = raw["t_min"].to_numpy(float)
         start = conn[sid][0]
         for r in sub.to_dict("records"):
-            res = iauc_zeevi(t, g, r["t_min"], cohort.interval_min)
+            res = iauc_zeevi(t, g, r["t_min"], cohort.interval_for(sid), cohort.max_gap_for(sid))
             status[res.status] = status.get(res.status, 0) + 1
             if res.status != "ok":
                 continue
@@ -119,26 +149,8 @@ def build_table(cohort: Cohort, cfg: MealFilterConfig | None = None) -> tuple[pd
                 "t_min": r["t_min"],
                 "iauc": res.iauc,
                 "peak_delta": res.peak_delta,
-                **{c: r.get(c, np.nan) for c in MEAL if c != "carb_fat_ratio"},
-                "hour": r["hour"],
-                "carb_fat_ratio": r["carbohydrate"] / (r["fat"] + 1.0),  # [INFERRED] +1 g guard
+                **meal_features(cohort, sid, raw, r, start),
             }
-            for h in (3, 6, 12):
-                row[f"carb_prior_{h}h"] = _prior_sum(
-                    lt, raw["carbohydrate"].to_numpy(float), r["t_min"], h, start
-                )
-            for h in (2, 3, 6, 12):
-                row[f"energy_prior_{h}h"] = _prior_sum(
-                    lt, raw["energy"].to_numpy(float), r["t_min"], h, start
-                )
-            for h in (12, 24):
-                row[f"fiber_prior_{h}h"] = _prior_sum(
-                    lt, raw["fiber"].to_numpy(float), r["t_min"], h, start
-                )
-            row["minutes_since_exercise"] = _minutes_since_exercise(
-                cohort.mets.get(sid), r["t_min"], start
-            )
-            row.update(premeal_features(t, g, r["t_min"]))
             rows.append(row)
     counts["scored_ok"] = len(rows)
     counts["iauc_status"] = status

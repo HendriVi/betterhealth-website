@@ -31,6 +31,17 @@ class Cohort:
     subjects: pd.DataFrame = field(default_factory=pd.DataFrame)
     mets: dict[str, tuple[np.ndarray, np.ndarray]] = field(default_factory=dict)
     origin: dict[str, pd.Timestamp] = field(default_factory=dict)
+    # [INFERRED] largest tolerated gap inside the iAUC window; 15 min for 5-min sensors.
+    max_gap_min: float = 15.0
+    # Per-person sampling interval when a cohort mixes sensors (e.g. Libre 15 min, Dexcom 5 min).
+    intervals: dict[str, float] = field(default_factory=dict)
+
+    def interval_for(self, sid: str) -> float:
+        return self.intervals.get(sid, self.interval_min)
+
+    def max_gap_for(self, sid: str) -> float:
+        # [INFERRED] one and a half sampling intervals, never below the 15-min public default.
+        return max(self.max_gap_min, 1.5 * self.interval_for(sid))
 
     def connection(self) -> dict[str, tuple[float, float]]:
         return {s: (float(t[0]), float(t[-1])) for s, (t, _) in self.glucose.items()}

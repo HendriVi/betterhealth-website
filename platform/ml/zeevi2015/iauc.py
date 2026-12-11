@@ -87,11 +87,14 @@ def iauc_zeevi(
     return IaucResult("ok", area_mg_min / 60.0, baseline, float(np.max(delta)))
 
 
-def premeal_features(t_min: np.ndarray, glucose_mgdl: np.ndarray, meal_min: float) -> dict:
+def premeal_features(
+    t_min: np.ndarray, glucose_mgdl: np.ndarray, meal_min: float, interval_min: float = 5.0
+) -> dict:
     """[SUPP] "CGM-derived features - iAUC and glucose trend of 1, 2, and 4 hours prior to the meal".
 
     [INFERRED] window iAUC = positive area above the first reading of that window (mg/dl*h);
-    trend = least-squares slope (mg/dl per h). Missing (NaN) unless >=80% of expected readings.
+    trend = least-squares slope (mg/dl per h). Missing (NaN) unless >=80% of the readings expected at
+    the sensor's sampling interval (5 min Dexcom/iPro2, 15 min Libre history).
     [EXTENSION] ``glucose_premeal_median`` (the iAUC baseline) is reported separately so its
     contribution can be ablated; Zeevi did not list it as a feature.
     """
@@ -103,7 +106,7 @@ def premeal_features(t_min: np.ndarray, glucose_mgdl: np.ndarray, meal_min: floa
     for hours in (1, 2, 4):
         m = (t >= meal_min - 60 * hours) & (t < meal_min)
         tw, gw = t[m], g[m]
-        if len(tw) < 0.8 * 60 * hours / 5:
+        if len(tw) < 0.8 * 60 * hours / interval_min:
             out[f"cgm_iauc_prior_{hours}h"] = np.nan
             out[f"cgm_trend_prior_{hours}h"] = np.nan
             continue

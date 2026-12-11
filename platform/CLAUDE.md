@@ -37,6 +37,11 @@
   - Do not claim clinical efficacy or production readiness.
 - **Population priors:** never install one automatically. In staging/production, priors with an
   NC licence or non-commercial sources are refused. `population-prior-duke-but-v1` is research-only.
+- **Glucose-response prototype** (`documentation/zeevi2015/06-prototype.md`): bundles under
+  `artifacts/precision/zeevi-prototype*` are never committed (public repo, CGMacros-derived or
+  customer data) and never installed automatically; refused in staging/production when they
+  include non-commercial sources or synthetic data. Its endpoint and mode-C ranking are
+  experimental outputs.
 - **Individual-only learning:** uses only the patient's own measured responses; must abstain rather
   than extrapolate; outputs follow the experimental-output rules above.
 - **Data quality:** timestamp confidence is descriptive; never shift meal times automatically.

@@ -1,6 +1,24 @@
-# STATUS — precision-nutrition backend (updated 2026-12-10)
+# STATUS — precision-nutrition backend (updated 2026-12-11)
 
-## Zeevi 2015 independent reconstruction (2026-12-10) — latest
+## Glucose-response prototype (2026-12-11) — latest
+
+Internal prototype only; details and all numbers in `documentation/zeevi2015/06-prototype.md`.
+
+- **Built:** pooled CatBoost (CGMacros + Duke + BUT, 28 Zeevi features + 5 extras) saved as a
+  git-ignored bundle with licence manifest and checksum; BetterHealth import (LibreView/Dexcom
+  exports, meal log, blood panel with explicit units); EB offset on from 10 scored meals;
+  retraining script reporting unseen-people accuracy; experimental endpoint
+  `POST /precision/patients/{id}/glucose-response-predictions`; mode C planner option
+  `response_model: "zeevi-prototype"` with per-slot ranking. 11 new tests on synthetic data.
+- **Results (public data, unseen people):** R 0.60 / 0.50 / 0.47 within CGMacros / BUT / Duke vs
+  0.18 / 0.29 / 0.33 for a carbohydrate-only line. Unseen *cohort*: R 0.27–0.44, R² ≤ 0.19
+  (CGMacros under-predicted by a third). Calibration after 10 meals: MAE −5.9 % overall
+  (−9.8 % CGMacros, ≈ −1 % BUT/Duke).
+- **Limits:** the default bundle contains CGMacros (CC BY-NC-SA) and is refused in
+  staging/production; a Duke + BUT bundle is commercially licensable but weaker (R 0.49). No real
+  customer data has been seen; transfer to BetterHealth's population is unproven.
+
+## Zeevi 2015 independent reconstruction (2026-12-10)
 
 Branch `claude/sleepy-wozniak-rpkdib` (contains all of `claude/dreamy-galileo-xmbam9`). Index:
 `documentation/zeevi2015/00-README.md`.

@@ -8,6 +8,7 @@
 | [03-dataset-registry.md](03-dataset-registry.md) | Every candidate dataset, verified access and licence, and whether modalities link |
 | [04-reproduction-and-api.md](04-reproduction-and-api.md) | Commands to reproduce every number; Python API; how this fits the existing HTTP backend |
 | [05-roadmap.md](05-roadmap.md) | Gated path to a validated BetterHealth predictor and clinical validation |
+| [06-prototype.md](06-prototype.md) | Internal pooled CatBoost prototype: customer-data import, 10-meal calibration, retraining, API and planner ranking |
 
 Code: `ml/zeevi2015/`, `scripts/zeevi_reconstruct.py`, tests `backend/tests/test_zeevi2015.py`.
 Reports: `research/zeevi2015/reports/*.json`.
