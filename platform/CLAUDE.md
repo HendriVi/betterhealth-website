@@ -1,5 +1,10 @@
 # Notes for future sessions
 
+> **Superseded (2026-12-14).** This `platform/` snapshot is no longer developed. The canonical,
+> integrated application is **HendriVi/betterhealth-platform** (branch
+> `claude/sleepy-wozniak-rpkdib` until merged), which carries everything here plus the newer
+> platform work. Port nothing back to this directory; it is kept until its removal is approved.
+
 ## Commands
 
 - **Working directory:** run from `platform/`, with `export UV_SYSTEM_CERTS=1` and

@@ -1,5 +1,10 @@
 # Phase 4 connected application
 
+> **Superseded (2026-12-14).** This `platform/` snapshot is no longer developed. The canonical,
+> integrated application is **HendriVi/betterhealth-platform** (branch
+> `claude/sleepy-wozniak-rpkdib` until merged), which carries everything here plus the newer
+> platform work. Port nothing back to this directory; it is kept until its removal is approved.
+
 The repository includes a working React/TypeScript patient app and clinician workspace connected to the existing backend. Run `./scripts/start_phase4_demo.sh` for an isolated synthetic demo. See [Phase 4 results](documentation/phase4-results.md), [start/reproduction instructions](documentation/phase4-reproduction.md), [actual screenshots](documentation/screenshots/), [67-source evidence ledger](documentation/phase4-evidence-ledger.md) and [release gates](documentation/phase4-release-gates.md).
 
 Latest verification: 86 PostgreSQL tests, 85 SQLite tests plus one PostgreSQL-only skip, four frontend unit tests, three real-API browser journeys and five executed notebooks. Negative scientific findings are preserved. The ordinary application image builds; container startup/full exact Compose remain blocked by storage exhaustion in this environment. This is a development demonstration; real-patient/commercial release is not approved.

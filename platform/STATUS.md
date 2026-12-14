@@ -1,5 +1,10 @@
 # STATUS — precision-nutrition backend (updated 2026-12-11)
 
+> **Superseded (2026-12-14).** This `platform/` snapshot is no longer developed. The canonical,
+> integrated application is **HendriVi/betterhealth-platform** (branch
+> `claude/sleepy-wozniak-rpkdib` until merged), which carries everything here plus the newer
+> platform work. Port nothing back to this directory; it is kept until its removal is approved.
+
 ## Glucose-response prototype (2026-12-11) — latest
 
 Internal prototype only; details and all numbers in `documentation/zeevi2015/06-prototype.md`.
